@@ -20,6 +20,7 @@ dependencies = [
   "procrastinate>=3.0",
   "psycopg[binary]>=3.2",
   "boto3>=1.44.18",
+  "pypdf>=7.2.0",
 ]
 
 [dependency-groups]
