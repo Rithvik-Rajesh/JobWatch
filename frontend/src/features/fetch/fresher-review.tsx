@@ -1,13 +1,16 @@
 import { Inbox } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Empty } from "@/components/ui/empty";
+import { Pagination } from "@/components/ui/pagination";
 import { Tabs } from "@/components/ui/tabs";
 import { RulesEditor } from "@/features/fetch/rules-editor";
 import type { FetchRun } from "@/features/fetch/use-fetch-run";
 import type { FetchState, ReviewJob, Verdict } from "@/lib/types";
+
+const PAGE_SIZE = 25;
 
 type Filter = "all" | "pre_yes" | "pre_no" | "pre_none" | "llm_yes" | "llm_no" | "llm_none";
 
@@ -50,9 +53,24 @@ function ReviewRow({ job }: { job: ReviewJob }) {
 
 export function FresherReview({ run, state }: { run: FetchRun; state: FetchState }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const jobs = state.jobs;
+  const [page, setPage] = useState(1);
+  const filters = useRef<HTMLDivElement>(null);
+  // Several postings can resolve to one job. Repeated ids would break React's keys and leave stale rows behind.
+  const jobs = [...new Map(state.jobs.map((job) => [job.job_id, job])).values()];
   const busy = state.running || state.classifier_running;
   const matching = jobs.filter(MATCH[filter]);
+  // Rules or the model can shrink the current filter, so never stay past its last page.
+  const current = Math.min(page, Math.max(1, Math.ceil(matching.length / PAGE_SIZE)));
+
+  function pick(next: Filter) {
+    setFilter(next);
+    setPage(1);
+  }
+
+  function turn(next: number) {
+    setPage(next);
+    filters.current?.scrollIntoView({ block: "start" });
+  }
 
   return (
     <section className="grid gap-3 border-t pt-5">
@@ -74,17 +92,18 @@ export function FresherReview({ run, state }: { run: FetchRun; state: FetchState
       </div>
 
       {jobs.length > 0 && (
-        <div className="flex flex-wrap gap-4">
+        <div ref={filters} className="flex scroll-mt-2 flex-wrap gap-4">
           {GROUPS.map((group) => (
             <div key={group.label} className="grid gap-1">
               <span className="text-[11px] font-semibold text-muted-foreground">{group.label}</span>
-              <Tabs variant="segment" label={group.label} value={filter} onChange={setFilter} items={group.tabs.map(([key, label]) => ({ key, label, count: jobs.filter(MATCH[key]).length }))} />
+              <Tabs variant="segment" label={group.label} value={filter} onChange={pick} items={group.tabs.map(([key, label]) => ({ key, label, count: jobs.filter(MATCH[key]).length }))} />
             </div>
           ))}
         </div>
       )}
 
-      {matching.map((job) => <ReviewRow key={job.job_id} job={job} />)}
+      {matching.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE).map((job) => <ReviewRow key={job.job_id} job={job} />)}
+      <Pagination page={current} pageSize={PAGE_SIZE} total={matching.length} onChange={turn} />
       {!matching.length && (
         <Empty
           icon={<Inbox />}

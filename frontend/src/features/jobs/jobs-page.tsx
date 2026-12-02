@@ -1,4 +1,4 @@
-import { Building2, ChevronLeft, ChevronRight, RefreshCw, SearchX } from "lucide-react";
+import { Building2, RefreshCw, SearchX } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { Shell } from "@/app";
 import { AppHeader } from "@/components/layout/app-header";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleChip } from "@/components/ui/chip";
 import { Empty } from "@/components/ui/empty";
 import { Notice } from "@/components/ui/notice";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { CompaniesDialog } from "@/features/companies/companies-dialog";
@@ -46,6 +47,10 @@ export function JobsPage(shell: Shell) {
     setPage(1);
   };
 
+  const total = jobs.data?.total ?? 0;
+  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (jobs.data && page > lastPage) setPage(lastPage);
+
   const selected = companies.selected.size;
   const all = selected > 0 && selected === companies.visible.length;
   const canFetch = selected > 0 && !run.state?.running;
@@ -54,8 +59,6 @@ export function JobsPage(shell: Shell) {
     if (await run.start([...companies.selected])) setPicking(false);
   }
 
-  const total = jobs.data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <>
@@ -106,13 +109,7 @@ export function JobsPage(shell: Shell) {
           )}
         </div>
 
-        {pages > 1 || page > 1 ? (
-          <div className="flex items-center justify-between">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => { setPage(page - 1); window.scrollTo(0, 0); }}><ChevronLeft />Previous</Button>
-            <span className="text-xs text-muted-foreground">Page {page} of {pages}</span>
-            <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => { setPage(page + 1); window.scrollTo(0, 0); }}>Next<ChevronRight /></Button>
-          </div>
-        ) : null}
+        <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={(next) => { setPage(next); window.scrollTo(0, 0); }} />
       </main>
 
       <CompaniesDialog open={picking} onClose={() => setPicking(false)} companies={companies} onlySelected={onlySelected} onOnlySelected={filter(setOnlySelected)} canFetch={canFetch} onFetch={startFetch} />

@@ -33,12 +33,12 @@ export function Tabs<K extends string>({ items, value, onChange, variant = "unde
             className={cn(
               "relative flex items-center gap-2 whitespace-nowrap rounded-full font-semibold transition-colors",
               segment ? "px-3 py-1 text-xs" : "px-4 py-2 text-sm",
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              active ? (segment ? "text-primary-foreground" : "text-foreground") : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {active && <motion.span layoutId={id} transition={{ type: "spring", stiffness: 450, damping: 35 }} className={cn("absolute inset-0 rounded-full", segment ? "bg-card shadow-sm" : "bg-secondary")} />}
+            {active && <motion.span layoutId={id} transition={{ type: "spring", stiffness: 450, damping: 35 }} className={cn("absolute inset-0 rounded-full", segment ? "bg-primary shadow-sm" : "bg-secondary")} />}
             <span className="relative">{item.label}</span>
-            {item.count != null && <span className="relative text-xs tabular-nums text-muted-foreground">{num(item.count)}</span>}
+            {item.count != null && <span className={cn("relative text-xs tabular-nums", active && segment ? "opacity-70" : "text-muted-foreground")}>{num(item.count)}</span>}
           </button>
         );
       })}
