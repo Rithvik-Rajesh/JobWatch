@@ -76,6 +76,14 @@ and draws it as a heatmap over the PDF, with the reading order. It flags results
 summary, long bullets and missed titles. It is a model based on TheLadders' 2018 eye-tracking study and the
 F-shaped reading pattern, not real eye tracking (`backend/app/ats/scan.py`).
 
+## Nova mock interviews
+
+**Nova** (top bar) builds a mock interview from a job and one of your resumes: questions about your own projects,
+the job's skills, your experience and role fit. Answer in the chat and each answer is scored 1-5 on clarity and on
+evidence from your resume (named projects, your skills, real numbers), with feedback and a likely follow-up. Applied
+jobs have a **Prepare with Nova** button. It uses the configured model (Ollama by default; run `ollama serve`).
+Without a model it falls back to templated questions and heuristic scores.
+
 ## Run the UI
 
 Start Ollama in one terminal:
