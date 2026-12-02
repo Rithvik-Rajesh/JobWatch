@@ -191,7 +191,7 @@ class InterviewSession(IdMixin, Base):
 
     title: Mapped[str] = mapped_column(Text)
     resume_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("resume_versions.id", ondelete="SET NULL"))
-    job_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("jobs.id", ondelete="SET NULL"))
+    job_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
     context: Mapped[dict[str, Any]] = mapped_column(JSONB)  # resume and job text the questions were built from
     questions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     turns: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
