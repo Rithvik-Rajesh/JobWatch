@@ -15,6 +15,7 @@ from app.core.db import dispose_engine
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.dashboard.router import router as dashboard_router
+from app.extension.router import router as extension_router
 from app.health.router import probe_router
 from app.health.router import router as health_router
 from app.interview.router import router as interview_router
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
         resume_router,
         ats_router,
         interview_router,
+        extension_router,
         health_router,
     ):
         api.include_router(r)
