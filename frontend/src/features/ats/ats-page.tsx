@@ -1,4 +1,4 @@
-import { CheckCircle2, FileUp, Gauge, LoaderCircle, Search, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, FileUp, Gauge, LoaderCircle, Search, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Shell } from "@/app";
 import { AppHeader } from "@/components/layout/app-header";
@@ -12,9 +12,11 @@ import { Notice } from "@/components/ui/notice";
 import { Progress } from "@/components/ui/progress";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { Tabs } from "@/components/ui/tabs";
+import { RecruiterScan } from "@/features/ats/recruiter-scan";
+import type { ScanReport } from "@/features/ats/scan-types";
 import type { AtsReport, Category } from "@/features/ats/types";
 import type { ResumeSummary } from "@/features/resume/types";
-import { api, errorMessage } from "@/lib/api";
+import { api, apiBlob, errorMessage } from "@/lib/api";
 import { Link } from "@/lib/router";
 import type { JobList } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -97,6 +99,8 @@ export function AtsPage(shell: Shell) {
   const [title, setTitle] = useState("");
   const [report, setReport] = useState<AtsReport | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scan, setScan] = useState<{ report: ScanReport; data: ArrayBuffer } | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -127,6 +131,22 @@ export function AtsPage(shell: Shell) {
       setError(errorMessage(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function scanResume() {
+    setScanning(true);
+    setError("");
+    try {
+      const pdf = resumeSource === "upload" && file ? file : await apiBlob(`/resumes/${resumeId}/pdf?inline=true`);
+      const form = new FormData();
+      form.set("resume_file", pdf, resumeSource === "upload" && file ? file.name : "resume.pdf");
+      const report = await api<ScanReport>("/ats/scan", { method: "POST", body: form });
+      setScan({ report, data: await pdf.arrayBuffer() });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setScanning(false);
     }
   }
 
@@ -183,9 +203,14 @@ export function AtsPage(shell: Shell) {
           <Button size="lg" disabled={!haveResume || !haveJob || busy} onClick={check}>
             {busy ? <LoaderCircle className="animate-spin" /> : <Gauge />}Check match
           </Button>
+          <Button size="lg" variant="outline" disabled={!haveResume || scanning} onClick={scanResume} title="See what a recruiter reads first. Needs only the resume.">
+            {scanning ? <LoaderCircle className="animate-spin" /> : <Eye />}Recruiter scan
+          </Button>
           {!haveJob && jobSource === "paste" && <span className="text-xs text-muted-foreground">Paste at least 20 words.</span>}
         </div>
         <Notice message={error} onDismiss={() => setError("")} />
+
+        {scan && <RecruiterScan data={scan.data} report={scan.report} />}
 
         {report ? (
           <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
@@ -220,7 +245,7 @@ export function AtsPage(shell: Shell) {
             </div>
           </div>
         ) : (
-          <Empty icon={<Gauge />} title="No check yet" description="Choose a resume and a job, then check the match." />
+          !scan && <Empty icon={<Gauge />} title="No check yet" description="Choose a resume and a job to check the match, or run a recruiter scan on the resume alone." />
         )}
       </main>
     </>

@@ -71,6 +71,11 @@ description. Like the open-source checkers it is modelled on ([Resume Matcher](h
 hard skills 45, repeated keywords 25, wording similarity 15, job title 5 and formatting checks 10
 (`backend/app/ats/scorer.py`). It lists missing skills and keywords to work into a tailored resume.
 
+**Recruiter scan** (same page, needs only a resume PDF) predicts what a recruiter reads in a first 7.4-second scan
+and draws it as a heatmap over the PDF, with the reading order. It flags results buried below the scan, a dense
+summary, long bullets and missed titles. It is a model based on TheLadders' 2018 eye-tracking study and the
+F-shaped reading pattern, not real eye tracking (`backend/app/ats/scan.py`).
+
 ## Run the UI
 
 Start Ollama in one terminal:
