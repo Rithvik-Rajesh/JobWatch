@@ -26,7 +26,7 @@ from app.sources.router import router as sources_router
 from app.statuses.router import router as statuses_router
 
 API_PREFIX = "/api/v1"
-UI_DIST = Path(__file__).parent / "ui" / "dist"  # built from frontend/ by `make ui`
+UI_DIST = Path(__file__).parents[2] / "frontend" / "dist"  # built by `make ui`
 
 
 def install_ui(app: FastAPI, dist: Path = UI_DIST) -> None:

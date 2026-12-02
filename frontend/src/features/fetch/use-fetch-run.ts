@@ -6,7 +6,7 @@ import type { ClassifierConfig, FetchState } from "@/lib/types";
 export function useFetchRun(onProgress: (busy: boolean) => void) {
   const [state, setState] = useState<FetchState | null>(null);
   const [config, setConfig] = useState<ClassifierConfig | null>(null);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [runId, setRunId] = useState(0);
@@ -21,10 +21,11 @@ export function useFetchRun(onProgress: (busy: boolean) => void) {
     try {
       const next = await api<FetchState>("/fetch-all");
       setState(next);
-      if (!next.started_at) return;
+      if (!next.started_at) return next;
       const busy = next.running || next.classifier_running;
       notify.current(busy);
       if (busy) timer.current = window.setTimeout(poll, 1500);
+      return next;
     } catch (cause) {
       fail(cause);
     }
@@ -32,7 +33,8 @@ export function useFetchRun(onProgress: (busy: boolean) => void) {
 
   useEffect(() => {
     api<{ value: ClassifierConfig }>("/settings/fresher_classifier").then((response) => setConfig(response.value)).catch(fail);
-    poll();
+    // Reopen the review window only for a fetch that is still going; a finished one waits behind "Review fetch".
+    poll().then((first) => first?.running && setOpen(true));
     return () => window.clearTimeout(timer.current);
   }, [poll]);
 

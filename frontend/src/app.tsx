@@ -3,6 +3,7 @@ import { LoginPage } from "@/features/auth/login-page";
 import { JobsPage } from "@/features/jobs/jobs-page";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { api, UNAUTHORIZED } from "@/lib/api";
+import { usePath } from "@/lib/router";
 import { useStored } from "@/lib/storage";
 
 export interface Shell {
@@ -14,6 +15,7 @@ export interface Shell {
 export function App() {
   const [auth, setAuth] = useState<"checking" | "in" | "out">("checking");
   const [theme, setTheme] = useStored("theme", "light");
+  const path = usePath();
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -34,5 +36,5 @@ export function App() {
   if (auth === "checking") return null;
   if (auth === "out") return <LoginPage onSuccess={() => setAuth("in")} />;
   const shell: Shell = { theme, onToggleTheme: () => setTheme(theme === "dark" ? "light" : "dark"), onLogout };
-  return location.pathname === "/settings" ? <SettingsPage {...shell} /> : <JobsPage {...shell} />;
+  return path === "/settings" ? <SettingsPage {...shell} /> : <JobsPage {...shell} />;
 }

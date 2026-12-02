@@ -1,6 +1,7 @@
 import { LogOut, Moon, Sun } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/lib/router";
 
 interface Props {
   page: "jobs" | "settings";
@@ -13,7 +14,7 @@ interface Props {
 export function AppHeader({ page, theme, onToggleTheme, onLogout, children }: Props) {
   const link = (href: string, label: string, active: boolean) => (
     <Button asChild variant={active ? "secondary" : "ghost"} size="sm">
-      <a href={href} aria-current={active ? "page" : undefined}>{label}</a>
+      <Link href={href} aria-current={active ? "page" : undefined}>{label}</Link>
     </Button>
   );
   return (

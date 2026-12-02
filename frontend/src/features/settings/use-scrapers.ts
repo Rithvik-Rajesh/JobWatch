@@ -48,6 +48,9 @@ export function useScrapers() {
     load().catch((cause) => setStatus(errorMessage(cause)));
   }, [load]);
 
+  // Leaving the page ends a bulk check after the site in flight.
+  useEffect(() => () => void (stopRequested.current = true), []);
+
   const rows: Row[] = (companies ?? []).flatMap(({ company, sites }) => sites.map((site) => ({ company, site })));
 
   const patchSite = (id: number, patch: Partial<ScraperSite>) =>

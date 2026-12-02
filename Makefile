@@ -12,7 +12,7 @@ lint:
 	cd backend && uv run ruff check app tests && uv run ruff format --check app tests
 api: db-up migrate
 	cd backend && uv run uvicorn app.main:app --reload --port 8077
-ui:           ## install and build the React UI into backend/app/ui/dist
+ui:           ## install and build the React UI into frontend/dist
 	cd frontend && npm install && npm run build
 ui-dev:       ## hot-reloading UI at http://localhost:5173 (needs `make api` running)
 	cd frontend && npm install && npm run dev

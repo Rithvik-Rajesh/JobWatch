@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function Empty({ icon, title, description, actions, className }: { icon: React.ReactNode; title: string; description?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("rounded-xl border border-dashed bg-card px-4 py-8", className)}>
-      <EmptyState icon={icon} medallionSize="sm" backdrop="rings" title={title} description={description} actions={actions} />
+      <EmptyState icon={icon} medallionSize="sm" backdrop="none" title={title} description={description} actions={actions} />
     </div>
   );
 }
