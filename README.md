@@ -56,7 +56,10 @@ While changing the UI, run `make api` and `make ui-dev` side by side.
 
 The **Resume** page keeps every word of your resume as data and typesets it with a fixed LaTeX template
 (`backend/app/resume/latex.py`), using [Tectonic](https://tectonic-typesetting.github.io) (`brew install tectonic`).
-The library holds all your projects; tick the ones that fit a job, adjust the wording, and save a named copy.
+It has three tabs: **My resumes** lists every saved resume, **Projects** is your project library, and
+**Profile** holds your header, summary, education, skills, experience, awards and default section layout.
+**New resume** copies the profile without projects; search the library and add the ones that fit the job. Wording
+changed inside a resume stays in that resume. Each resume can reorder and hide its sections.
 Saved resumes are stored as data in Postgres and as PDFs in S3. `make db-up` starts a local S3-compatible store
 (SeaweedFS on port 8333); set the `JOBWATCH_S3_*` variables to use an AWS bucket instead. Use `**text**` for bold.
 
