@@ -87,7 +87,9 @@ export function NovaChat({ session, onAnswer, busy }: { session: Session; onAnsw
   const next = session.questions.findIndex((_, i) => !answered.has(i));
   const finished = next === -1;
 
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [session.turns.length, busy]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [session.turns.length, busy]);
 
   async function send() {
     const text = draft.trim();
