@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { CheckRunPanel } from "@/features/settings/check-run-panel";
+import { ExtensionCard } from "@/features/settings/extension-card";
 import { ScraperRow } from "@/features/settings/scraper-row";
 import { outcomeOf, useScrapers, type Outcome } from "@/features/settings/use-scrapers";
 import { DOWNLOAD_REGISTRY_URL } from "@/lib/api";
@@ -43,6 +44,8 @@ export function SettingsPage(shell: Shell) {
             <Button disabled={!!busy || !checkable.length} onClick={() => scrapers.check(checkable)}><ShieldCheck />Check all supported sites</Button>
           </div>
         </header>
+
+        <ExtensionCard />
 
         <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
           {GROUPS.map(([key, label, tone]) => (

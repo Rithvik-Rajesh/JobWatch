@@ -84,6 +84,12 @@ evidence from your resume (named projects, your skills, real numbers), with feed
 jobs have a **Prepare with Nova** button. It uses the configured model (Ollama by default; run `ollama serve`).
 Without a model it falls back to templated questions and heuristic scores.
 
+## Browser extension
+
+`extension/` is a Chrome extension that saves the job page you're viewing (LinkedIn, Naukri, Wellfound or any
+careers page) to JobWatch and fills application forms from your resume profile. Setup is in
+[extension/README.md](extension/README.md) and on the Settings page; it needs `JOBWATCH_CAPTURE_TOKEN`.
+
 ## Run the UI
 
 Start Ollama in one terminal:
