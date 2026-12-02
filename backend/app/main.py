@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from app.applications.router import router as applications_router
 from app.companies.router import router as companies_router
@@ -23,6 +26,22 @@ from app.sources.router import router as sources_router
 from app.statuses.router import router as statuses_router
 
 API_PREFIX = "/api/v1"
+UI_DIST = Path(__file__).parent / "ui" / "dist"  # built from frontend/ by `make ui`
+
+
+def install_ui(app: FastAPI, dist: Path = UI_DIST) -> None:
+    app.mount("/assets", StaticFiles(directory=dist / "assets", check_dir=False), name="ui-assets")
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/settings", include_in_schema=False)
+    async def index() -> Response:
+        page = dist / "index.html"
+        if not page.is_file():
+            return PlainTextResponse(
+                "The UI is not built yet. Run `make ui` from the repository root.", status_code=503
+            )
+        # Asset names are hashed, so only the page itself must be revalidated.
+        return FileResponse(page, headers={"Cache-Control": "no-cache"})
 
 
 @asynccontextmanager
@@ -63,16 +82,7 @@ def create_app() -> FastAPI:
     app.include_router(api)
     app.include_router(probe_router)
 
-    from pathlib import Path
-
-    from fastapi.responses import FileResponse
-
-    ui = Path(__file__).parent / "ui" / "index.html"
-
-    @app.get("/", include_in_schema=False)
-    @app.get("/settings", include_in_schema=False)
-    async def index() -> FileResponse:
-        return FileResponse(ui)
+    install_ui(app)
 
     return app
 

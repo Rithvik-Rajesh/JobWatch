@@ -1,0 +1,38 @@
+import { useCallback, useEffect, useState } from "react";
+import { LoginPage } from "@/features/auth/login-page";
+import { JobsPage } from "@/features/jobs/jobs-page";
+import { SettingsPage } from "@/features/settings/settings-page";
+import { api, UNAUTHORIZED } from "@/lib/api";
+import { useStored } from "@/lib/storage";
+
+export interface Shell {
+  theme: string;
+  onToggleTheme: () => void;
+  onLogout: () => void;
+}
+
+export function App() {
+  const [auth, setAuth] = useState<"checking" | "in" | "out">("checking");
+  const [theme, setTheme] = useStored("theme", "light");
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [theme]);
+
+  useEffect(() => {
+    const signOut = () => setAuth("out");
+    window.addEventListener(UNAUTHORIZED, signOut);
+    api("/auth/me").then(() => setAuth("in")).catch(signOut);
+    return () => window.removeEventListener(UNAUTHORIZED, signOut);
+  }, []);
+
+  const onLogout = useCallback(async () => {
+    await api("/auth/logout", { method: "POST" }).catch(() => {});
+    setAuth("out");
+  }, []);
+
+  if (auth === "checking") return null;
+  if (auth === "out") return <LoginPage onSuccess={() => setAuth("in")} />;
+  const shell: Shell = { theme, onToggleTheme: () => setTheme(theme === "dark" ? "light" : "dark"), onLogout };
+  return location.pathname === "/settings" ? <SettingsPage {...shell} /> : <JobsPage {...shell} />;
+}

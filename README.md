@@ -25,7 +25,7 @@ The remaining feature folders are independent API features; they do not particip
 
 ## Local development
 
-Requirements: Docker, [uv](https://docs.astral.sh/uv/), Python 3.12.
+Requirements: Docker, [uv](https://docs.astral.sh/uv/), Python 3.12, Node 22.
 
 ```bash
 make db-up      # Postgres 17 on 127.0.0.1:5433
@@ -36,6 +36,21 @@ make api        # http://localhost:8077/docs
 
 Copy `backend/.env.example` to `backend/.env` and set an admin password hash
 (`cd backend && uv run python -m app.core.auth hash-password`).
+
+## UI
+
+The UI is React + Tailwind in `frontend/`, using shadcn and [Spectrum UI](https://ui.spectrumhq.in) components.
+
+```text
+frontend/src/
+├── components/ui/        # reusable building blocks (button, badge, dialog, tabs, stat card, …)
+├── components/           # shared app pieces (header, company logo) and Spectrum UI sources
+├── features/             # one folder per screen area: auth, jobs, companies, fetch, settings
+└── lib/                  # API client, types, formatting, saved preferences
+```
+
+Add a Spectrum UI component with `cd frontend && npx shadcn@latest add @spectrumui/<name>`.
+While changing the UI, run `make api` and `make ui-dev` side by side.
 
 ## Run the UI
 
@@ -52,7 +67,7 @@ make run
 ```
 
 Open [http://localhost:8077](http://localhost:8077). The `make run` command starts PostgreSQL,
-applies migrations, and serves both the API and the built-in UI. Click **Fetch jobs** in the UI to
+applies migrations, builds the React UI, and serves both the API and the UI. Click **Fetch jobs** in the UI to
 open the fetch review window.
 
 On the dedicated **Settings** page (`/settings`), use **Sync registry** to add missing companies

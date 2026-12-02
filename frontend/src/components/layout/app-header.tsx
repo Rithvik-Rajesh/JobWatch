@@ -1,0 +1,38 @@
+import { LogOut, Moon, Sun } from "lucide-react";
+import { Brand } from "@/components/layout/brand";
+import { Button } from "@/components/ui/button";
+
+interface Props {
+  page: "jobs" | "settings";
+  theme: string;
+  onToggleTheme: () => void;
+  onLogout: () => void;
+  children?: React.ReactNode;
+}
+
+export function AppHeader({ page, theme, onToggleTheme, onLogout, children }: Props) {
+  const link = (href: string, label: string, active: boolean) => (
+    <Button asChild variant={active ? "secondary" : "ghost"} size="sm">
+      <a href={href} aria-current={active ? "page" : undefined}>{label}</a>
+    </Button>
+  );
+  return (
+    <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6">
+        <Brand />
+        <nav className="ml-3 flex gap-1">
+          {link("/", "Jobs", page === "jobs")}
+          {link("/settings", "Settings", page === "settings")}
+        </nav>
+        <div className="flex-1" />
+        {children}
+        <Button variant="ghost" size="icon-sm" onClick={onToggleTheme} aria-label="Toggle dark mode">
+          {theme === "dark" ? <Sun /> : <Moon />}
+        </Button>
+        <Button variant="ghost" size="icon-sm" onClick={onLogout} aria-label="Sign out" title="Sign out">
+          <LogOut />
+        </Button>
+      </div>
+    </header>
+  );
+}
