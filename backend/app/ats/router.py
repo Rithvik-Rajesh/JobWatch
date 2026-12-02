@@ -5,6 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, UploadFile
 
+from app.ats.scan import scan_pdf
 from app.ats.scorer import score_resume
 from app.ats.text import UnreadableResume, extract_text
 from app.core.auth import CurrentUser
@@ -14,6 +15,32 @@ from app.models import Company, Job
 from app.resume import service as resumes
 
 router = APIRouter(tags=["ats"])
+
+
+async def _resume(session, resume_id: int | None, resume_file: UploadFile | None) -> tuple[str, bytes]:
+    if resume_file is not None:
+        return resume_file.filename or "resume", await resume_file.read()
+    if resume_id is not None:
+        label, data = await resumes.resume_pdf(session, resume_id)
+        return f"{label}.pdf", data
+    raise ValidationFailed("Choose a saved resume or upload one")
+
+
+@router.post("/ats/scan")
+async def recruiter_scan(
+    session: SessionDep,
+    user: CurrentUser,
+    resume_id: Annotated[int | None, Form()] = None,
+    resume_file: Annotated[UploadFile | None, File()] = None,
+) -> dict[str, Any]:
+    """Predicted first-scan attention per line of the PDF, for a heatmap, with layout advice."""
+    filename, data = await _resume(session, resume_id, resume_file)
+    if not (filename.lower().endswith(".pdf") or data.startswith(b"%PDF")):
+        raise ValidationFailed("The recruiter scan needs a PDF, because it looks at the layout")
+    try:
+        return asdict(scan_pdf(data))
+    except UnreadableResume as e:
+        raise ValidationFailed(str(e)) from e
 
 
 @router.post("/ats/score")
@@ -26,13 +53,7 @@ async def score(
     job_description: Annotated[str | None, Form()] = None,
     job_title: Annotated[str | None, Form()] = None,
 ) -> dict[str, Any]:
-    if resume_file is not None:
-        filename, data = resume_file.filename or "resume", await resume_file.read()
-    elif resume_id is not None:
-        filename, data = await resumes.resume_pdf(session, resume_id)
-        filename += ".pdf"
-    else:
-        raise ValidationFailed("Choose a saved resume or upload one")
+    filename, data = await _resume(session, resume_id, resume_file)
     try:
         text = extract_text(filename, data)
     except UnreadableResume as e:
