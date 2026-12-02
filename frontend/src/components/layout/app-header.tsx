@@ -18,8 +18,8 @@ export function AppHeader({ page, theme, onToggleTheme, onLogout, children }: Pr
     </Button>
   );
   return (
-    <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6">
+    <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 rounded-[28px] border bg-card/75 py-2 pl-3 pr-2 shadow-lg shadow-black/5 backdrop-blur-xl">
         <Brand />
         <nav className="ml-3 flex gap-1">
           {link("/", "Jobs", page === "jobs")}

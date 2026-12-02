@@ -6,7 +6,7 @@ const badge = cva("inline-flex items-center gap-1 whitespace-nowrap rounded-full
   variants: {
     tone: {
       neutral: "bg-muted text-muted-foreground ring-border",
-      info: "bg-soft text-primary ring-primary/20",
+      info: "bg-soft text-brand ring-brand/20",
       success: "bg-success/10 text-success ring-success/25",
       warning: "bg-warning/10 text-warning ring-warning/25",
       danger: "bg-destructive/10 text-destructive ring-destructive/25",
@@ -23,7 +23,7 @@ export function Badge({ tone, className, ...props }: ComponentProps<"span"> & Va
 
 const DOT: Record<Tone, string> = {
   neutral: "bg-muted-foreground/40",
-  info: "bg-primary",
+  info: "bg-brand",
   success: "bg-success",
   warning: "bg-warning",
   danger: "bg-destructive",

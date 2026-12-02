@@ -2,36 +2,45 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Theme tokens: every component reads these, so a colour change happens in one place. */
+/* Theme tokens: every component reads these, so a colour change happens in one place.
+   Surfaces are neutral and actions monochrome; colour comes from company tiles and the brand glow. */
 :root {
-  --background: #f5f6f8; --foreground: #171a21; --card: #ffffff; --muted: #f3f4f6; --muted-foreground: #5f6978;
-  --border: #e4e7ec; --input: #d9dde4; --ring: #2f7de1; --primary: #1463cc; --primary-foreground: #ffffff;
-  --secondary: #eef0f4; --secondary-foreground: #171a21; --accent: #eef0f4; --accent-foreground: #171a21;
-  --soft: #e8f1fd; --success: #067647; --warning: #b45309; --destructive: #c62828;
+  --background: #ffffff; --foreground: #0f0f10; --card: #ffffff; --muted: #f4f4f5; --muted-foreground: #66666e;
+  --border: #e9e9ec; --input: #e2e2e6; --ring: #6d5dfc; --primary: #111113; --primary-foreground: #ffffff;
+  --secondary: #eeeef0; --secondary-foreground: #0f0f10; --accent: #eeeef0; --accent-foreground: #0f0f10;
+  --brand: #5b4bea; --soft: #efedff; --success: #067647; --warning: #a9540a; --destructive: #c62828;
   color-scheme: light;
 }
 .dark {
-  --background: #0d0f13; --foreground: #e7e9ed; --card: #15181e; --muted: #1c2028; --muted-foreground: #9aa3b0;
-  --border: #272c36; --input: #323844; --ring: #5aa2f5; --primary: #4f9cf0; --primary-foreground: #08121f;
-  --secondary: #222732; --secondary-foreground: #e7e9ed; --accent: #222732; --accent-foreground: #e7e9ed;
-  --soft: #172a43; --success: #47c08a; --warning: #e6ac4d; --destructive: #ef6b6b;
+  --background: #0a0a0b; --foreground: #f4f4f5; --card: #131315; --muted: #18181b; --muted-foreground: #9d9da6;
+  --border: #26262b; --input: #2e2e34; --ring: #8b7dff; --primary: #f4f4f5; --primary-foreground: #0f0f10;
+  --secondary: #222226; --secondary-foreground: #f4f4f5; --accent: #222226; --accent-foreground: #f4f4f5;
+  --brand: #a79cff; --soft: #201c3d; --success: #47c08a; --warning: #e6ac4d; --destructive: #ef6b6b;
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card);
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
   --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
-  --color-soft: var(--soft); --color-success: var(--success); --color-warning: var(--warning);
-  --color-destructive: var(--destructive);
+  --color-brand: var(--brand); --color-soft: var(--soft); --color-success: var(--success);
+  --color-warning: var(--warning); --color-destructive: var(--destructive);
+  --animate-drift: drift 60s linear infinite;
+  @keyframes drift { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 }
 
 @layer base {
   * { border-color: var(--border); }
   body { @apply bg-background font-sans text-sm text-foreground antialiased; }
+  h1, h2 { letter-spacing: -0.035em; }
   button:not(:disabled), summary { cursor: pointer; }
+}
+
+/* A company's own tint, from the --hue set on the element. */
+@utility bg-tint {
+  background: radial-gradient(120% 140% at 50% 0%, hsl(var(--hue) 85% 60% / 0.22), hsl(var(--hue) 85% 60% / 0.06) 70%), var(--muted);
 }

@@ -29,11 +29,11 @@ export function SettingsPage(shell: Shell) {
   return (
     <>
       <AppHeader page="settings" {...shell} />
-      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-8 sm:px-6">
+      <main className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-5 px-4 pb-16 pt-12 sm:px-6">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Company scrapers</h1>
-            <p className="text-muted-foreground">{scrapers.loaded ? `${scrapers.companyCount} companies · ${rows.length} career sites` : "Loading watchlist…"}</p>
+            <h1 className="text-4xl font-extrabold sm:text-5xl">Company scrapers</h1>
+            <p className="mt-2 text-base text-muted-foreground">{scrapers.loaded ? `${scrapers.companyCount} companies · ${rows.length} career sites` : "Loading watchlist…"}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="ghost"><a href={DOWNLOAD_REGISTRY_URL} download><Download />Download JSON</a></Button>

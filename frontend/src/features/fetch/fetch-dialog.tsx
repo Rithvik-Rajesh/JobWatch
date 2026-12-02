@@ -60,9 +60,9 @@ export function FetchDialog({ run }: { run: FetchRun }) {
         <Notice message={run.error} onDismiss={run.clearError} />
         <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
           <StatCard label="Sites done" value={`${state.done}/${state.total}`} />
-          <StatCard label="Jobs retrieved" value={num(state.jobs_found)} />
-          <StatCard label="India jobs seen" value={num(state.india_jobs)} />
-          <StatCard label="New jobs stored" value={num(stored)} tone={stored ? "success" : "default"} />
+          <StatCard label="Jobs retrieved" value={state.jobs_found} />
+          <StatCard label="India jobs seen" value={state.india_jobs} />
+          <StatCard label="New jobs stored" value={stored} tone={stored ? "success" : "default"} />
           <StatCard label="Sites failed" value={failed} tone={failed ? "danger" : "default"} />
         </div>
 

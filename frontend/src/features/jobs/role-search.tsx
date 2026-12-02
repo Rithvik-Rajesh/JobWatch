@@ -24,16 +24,16 @@ export function RoleSearch({ roles, onChange }: { roles: string[]; onChange: (ro
 
   return (
     <div>
-      <div onClick={() => input.current?.focus()} className="flex flex-wrap items-center gap-1.5 rounded-xl border border-input bg-card px-3 py-2 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
-        <Search className="size-4 text-muted-foreground" />
+      <div onClick={() => input.current?.focus()} className="flex flex-wrap items-center gap-2 rounded-[28px] border border-input bg-card py-2.5 pl-5 pr-3 text-left shadow-xl shadow-black/5 transition-shadow focus-within:border-ring focus-within:ring-4 focus-within:ring-ring/20">
+        <Search className="size-5 text-muted-foreground" />
         {roles.map((role) => (
           <Chip key={role} onRemove={() => onChange(roles.filter((other) => other !== role))}>{role}</Chip>
         ))}
-        <input ref={input} aria-label="Role keywords" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={keyDown} placeholder="Add role keywords and press Enter…" className="h-7 min-w-44 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
+        <input ref={input} aria-label="Role keywords" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={keyDown} placeholder="Add role keywords and press Enter…" className="h-9 min-w-44 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
       </div>
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
+      <div className="mt-3 flex flex-wrap justify-center gap-1.5">
         {PRESETS.filter((preset) => !roles.some((role) => same(role, preset))).map((preset) => (
-          <button key={preset} type="button" onClick={() => add(preset)} className="flex items-center gap-1 rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground hover:border-primary/50 hover:text-primary">
+          <button key={preset} type="button" onClick={() => add(preset)} className="flex items-center gap-1 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-soft hover:text-brand">
             <Plus className="size-3" />
             {preset}
           </button>

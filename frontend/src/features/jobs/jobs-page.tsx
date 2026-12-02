@@ -2,6 +2,7 @@ import { Building2, ChevronLeft, ChevronRight, RefreshCw, SearchX } from "lucide
 import { useCallback, useState } from "react";
 import type { Shell } from "@/app";
 import { AppHeader } from "@/components/layout/app-header";
+import { NumberTicker } from "@/components/motion/number-ticker";
 import { Button } from "@/components/ui/button";
 import { ToggleChip } from "@/components/ui/chip";
 import { Empty } from "@/components/ui/empty";
@@ -15,7 +16,7 @@ import { useFetchRun } from "@/features/fetch/use-fetch-run";
 import { JobCard } from "@/features/jobs/job-card";
 import { RoleSearch } from "@/features/jobs/role-search";
 import { JOB_TABS, PAGE_SIZE, useJobs, type JobTab } from "@/features/jobs/use-jobs";
-import { plural } from "@/lib/format";
+import { num, plural } from "@/lib/format";
 import { useStored } from "@/lib/storage";
 
 export function JobsPage(shell: Shell) {
@@ -66,7 +67,7 @@ export function JobsPage(shell: Shell) {
         )}
         <Button variant="outline" size="sm" onClick={() => { setPicking(true); companies.reload(); }}>
           <Building2 />
-          Companies
+          <span className="max-sm:sr-only">Companies</span>
           <span className="text-muted-foreground">{all ? "all" : `${selected}/${companies.visible.length}`}</span>
         </Button>
         <Button size="sm" disabled={!canFetch} onClick={startFetch}>
@@ -75,22 +76,33 @@ export function JobsPage(shell: Shell) {
         </Button>
       </AppHeader>
 
-      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-6 sm:px-6">
+      <main className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-5 px-4 pb-16 sm:px-6">
+        <section className="relative pb-2 pt-12 text-center sm:pt-16">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-24 -z-10 mx-auto h-80 max-w-3xl rounded-full bg-brand/20 blur-[100px]" />
+          <h1 className="text-balance text-4xl font-extrabold leading-[1.05] sm:text-6xl">
+            {jobs.data ? <NumberTicker value={total} format={num} startOnView={false} className="align-bottom text-brand" /> : <span className="text-brand">…</span>}{" "}
+            {total === 1 ? "role" : "roles"} worth a look.
+          </h1>
+          <p className="mx-auto mb-8 mt-4 max-w-md text-base text-muted-foreground">Fresh openings from {plural(companies.visible.length, "company", "companies")}, straight from their career pages.</p>
+          <div className="mx-auto max-w-3xl">
+            <RoleSearch roles={roles} onChange={filter(setRoles)} />
+          </div>
+        </section>
         <Notice message={run.error || companies.error || jobs.error} onDismiss={run.error ? run.clearError : undefined} />
-        <RoleSearch roles={roles} onChange={filter(setRoles)} />
-        <div className="flex flex-wrap items-center gap-2">
-          <ToggleChip pressed={techOnly} onPressedChange={filter(setTechOnly)}>Engineering only</ToggleChip>
-          <ToggleChip pressed={fresher} onPressedChange={filter(setFresher)}>Freshers only</ToggleChip>
-          <ToggleChip pressed={internOnly} onPressedChange={filter(setInternOnly)}>Internships only</ToggleChip>
-          <span className="ml-auto text-xs text-muted-foreground">{jobs.data && plural(total, "matching job")}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+          <Tabs label="Application status" value={tab} onChange={filter(setTab)} items={JOB_TABS.map((item) => ({ ...item, count: jobs.counts[item.key] }))} />
+          <div className="flex flex-wrap gap-2">
+            <ToggleChip pressed={techOnly} onPressedChange={filter(setTechOnly)}>Engineering</ToggleChip>
+            <ToggleChip pressed={fresher} onPressedChange={filter(setFresher)}>Freshers</ToggleChip>
+            <ToggleChip pressed={internOnly} onPressedChange={filter(setInternOnly)}>Internships</ToggleChip>
+          </div>
         </div>
-        <Tabs label="Application status" value={tab} onChange={filter(setTab)} items={JOB_TABS.map((item) => ({ ...item, count: jobs.counts[item.key] }))} />
 
-        <div className="grid gap-2.5">
-          {!jobs.data && !jobs.error && [0, 1, 2, 3].map((index) => <Skeleton key={index} className="h-24 rounded-xl" />)}
-          {jobs.data?.items.map((job) => <JobCard key={job.id} job={job} onStatus={jobs.setStatus} />)}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {!jobs.data && !jobs.error && [0, 1, 2, 3, 4, 5].map((index) => <Skeleton key={index} className="h-80 rounded-3xl" />)}
+          {jobs.data?.items.map((job, index) => <JobCard key={job.id} job={job} index={index} onStatus={jobs.setStatus} />)}
           {jobs.data && !jobs.data.items.length && (
-            <Empty icon={<SearchX />} title="No matching jobs" description="Try removing a keyword or filter, or fetch new jobs." />
+            <Empty className="col-span-full" icon={<SearchX />} title="No matching jobs" description="Try removing a keyword or filter, or fetch new jobs." />
           )}
         </div>
 

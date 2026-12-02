@@ -25,13 +25,13 @@ export function Dialog({ open, onClose, title, description, aside, toolbar, foot
         <Primitive.Content
           aria-describedby={undefined}
           className={cn(
-            "fixed left-1/2 top-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-5xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl outline-none sm:top-8 sm:max-h-[calc(100dvh-4rem)]",
+            "fixed left-1/2 top-4 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-5xl -translate-x-1/2 flex-col overflow-hidden rounded-[28px] border bg-card shadow-2xl outline-none sm:top-8 sm:max-h-[calc(100dvh-4rem)]",
             className,
           )}
         >
-          <header className="flex items-center gap-3 px-5 py-4">
+          <header className="flex items-center gap-3 px-6 pb-4 pt-5">
             <div className="min-w-0 flex-1">
-              <Primitive.Title className="text-base font-semibold">{title}</Primitive.Title>
+              <Primitive.Title className="text-xl font-bold tracking-tight">{title}</Primitive.Title>
               {description && <div className="text-xs text-muted-foreground">{description}</div>}
             </div>
             {aside}

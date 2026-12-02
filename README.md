@@ -39,7 +39,7 @@ Copy `backend/.env.example` to `backend/.env` and set an admin password hash
 
 ## UI
 
-The UI is React + Tailwind in `frontend/`, using shadcn and [Spectrum UI](https://ui.spectrumhq.in) components.
+The UI is React + Tailwind in `frontend/`, using shadcn and [Spectrum UI](https://ui.spectrumhq.in) components. The font is Hanken Grotesk.
 
 ```text
 frontend/src/

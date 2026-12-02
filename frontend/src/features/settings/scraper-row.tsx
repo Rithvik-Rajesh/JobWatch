@@ -16,7 +16,7 @@ export function ScraperRow({ row: { company, site }, busy, onCheck }: { row: Row
   const pause = site.status === "paused" ? [check?.ok ? "Latest check passed." : "", site.pause_reason].filter(Boolean).join(" ") : "";
   const paused = site.status === "paused";
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t px-4 py-3 md:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.5fr)_5rem]">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t px-5 py-3.5 transition-colors hover:bg-muted/60 md:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.5fr)_5rem]">
       <div className="flex min-w-0 items-center gap-3">
         <CompanyLogo name={company} className="size-9 text-sm" />
         <div className="min-w-0">
