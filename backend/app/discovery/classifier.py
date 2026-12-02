@@ -66,12 +66,17 @@ def _find_phrase(text: str, phrases: list[str]) -> str | None:
     return None
 
 
+def title_rejection(title: str, rules: FresherClassifierSettings | None = None) -> str | None:
+    """The rejection word in a title, if any. Needs no JD, so the pipeline checks it before downloading one."""
+    return _find_phrase(title, (rules or FresherClassifierSettings()).rejection_words)
+
+
 def rule_classification(
     title: str, description: str | None, rules: FresherClassifierSettings | None = None
 ) -> FresherClassification | None:
     """Return an obvious verdict, or None when the model must decide."""
     rules = rules or FresherClassifierSettings()
-    senior = _find_phrase(title, rules.rejection_words)
+    senior = title_rejection(title, rules)
     if senior:
         return FresherClassification(False, f"Rejection wording in title: {senior}", "rules:title-rejection")
     fresher = _find_phrase(title, rules.acceptance_words)

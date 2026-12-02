@@ -43,7 +43,7 @@ from app.discovery.adapters.base import (
     PortalBlocked,
     RobotsDisallowed,
 )
-from app.discovery.classifier import FresherClassification, FresherClassifierSettings, JobClassifier
+from app.discovery.classifier import FresherClassification, FresherClassifierSettings, JobClassifier, title_rejection
 from app.discovery.configs import validate_config
 from app.discovery.contracts import LocationInput, PostingInput, RunSummary, ScopeDecision
 from app.discovery.india import evaluate_listing
@@ -406,10 +406,14 @@ async def run_site(
             # Career-site jobs are immutable inbox entries: fetch and classify only unseen listings.
             # Existing rows are merely touched below, preventing repeated JD downloads and versions.
             c.needs_detail = row is None
-        deferred = 0
+        deferred = skipped_senior = 0
         for c in keep:
             c.touch_only = c.existing_id is not None and not c.needs_detail
             if not c.needs_detail:
+                continue
+            if not c.posting.has_full_detail and title_rejection(c.posting.title, fresher_cfg):
+                # The title alone already makes this "not fresher"; skip the JD request (and any model call).
+                skipped_senior += 1
                 continue
             _emit(progress, "fetching_jd", external_id=c.posting.external_id, title=c.posting.title)
             if not c.posting.has_full_detail and summary.details_fetched >= sched.max_details_per_run:
@@ -452,6 +456,8 @@ async def run_site(
 
         if deferred:
             outcome.warnings.append({"code": "details_deferred", "count": deferred, "cap": sched.max_details_per_run})
+        if skipped_senior:
+            outcome.warnings.append({"code": "details_skipped_title_rejection", "count": skipped_senior})
         for c in candidates:
             _tally(summary, c)
 

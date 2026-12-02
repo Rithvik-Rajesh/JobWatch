@@ -203,14 +203,19 @@
     {
       "company": "ServiceNow",
       "label": "main",
-      "platform": "none",
-      "config": {},
+      "platform": "custom",
+      "config": {
+        "max_pages": 100,
+        "kind": "custom",
+        "module": "servicenow",
+        "options": {}
+      },
       "careers_url": "https://careers.servicenow.com/jobs",
-      "support_class": "not_reliable",
-      "india_coverage": "not_applicable",
-      "verification_status": "failed",
-      "verified_at": "2026-11-11T00:00:00+00:00",
-      "reason": "Honest User-Agent blocked (bot_protected); not circumvented."
+      "support_class": "adapter",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "SmartRecruiters public career page HTML (location groups); careers.servicenow.com itself is Cloudflare-challenged and not used."
     },
     {
       "company": "Intuit",
@@ -226,8 +231,8 @@
       "support_class": "adapter",
       "india_coverage": "confirmed",
       "verification_status": "verified_live",
-      "verified_at": "2026-11-11T00:00:00+00:00",
-      "reason": "robots disallows /search-jobs/; only sitemap.xml + individual job pages (JSON-LD unverified)."
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "TalentBrew: robots-allowed /location/india-jobs/ listing pages (15/page) + JobPosting JSON-LD on job pages; /search-jobs/ is never requested."
     },
     {
       "company": "American Express",
@@ -636,14 +641,19 @@
     {
       "company": "Deutsche Bank",
       "label": "main",
-      "platform": "none",
-      "config": {},
+      "platform": "custom",
+      "config": {
+        "max_pages": 100,
+        "kind": "custom",
+        "module": "deutsche_bank",
+        "options": {}
+      },
       "careers_url": "https://careers.db.com/professionals/search-roles/",
-      "support_class": "not_reliable",
-      "india_coverage": "not_applicable",
-      "verification_status": "verified_page",
-      "verified_at": "2026-11-11T00:00:00+00:00",
-      "reason": "No public listing API identified yet."
+      "support_class": "adapter",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "beesite JSON API used by careers.db.com (India country 81); detail via jobhtml JSON."
     },
     {
       "company": "Barclays",
@@ -742,14 +752,21 @@
     {
       "company": "Postman",
       "label": "main",
-      "platform": "none",
-      "config": {},
-      "careers_url": "https://www.postman.com/company/careers/open-positions/",
-      "support_class": "manual",
-      "india_coverage": "not_applicable",
-      "verification_status": "unverified",
-      "verified_at": "2026-11-11T00:00:00+00:00",
-      "reason": "No machine-readable listings found."
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://postman.wd108.myworkdayjobs.com/careers",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://postman.wd108.myworkdayjobs.com/careers",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Postman moved to Workday (wd108); shared workday adapter."
     },
     {
       "company": "Uber",
@@ -981,11 +998,11 @@
       "platform": "none",
       "config": {},
       "careers_url": "https://jobs.myntra.com/home",
-      "support_class": "manual",
+      "support_class": "not_reliable",
       "india_coverage": "not_applicable",
-      "verification_status": "verified_page",
-      "verified_at": "2026-11-11T00:00:00+00:00",
-      "reason": "No machine-readable listings found."
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Spire2Grow ATS API (io.spire2grow.com) returns 401 without a Firebase-issued Bearer token; session handshake not attempted."
     },
     {
       "company": "Twilio",
@@ -1006,14 +1023,19 @@
     {
       "company": "Wayfair",
       "label": "main",
-      "platform": "none",
-      "config": {},
+      "platform": "custom",
+      "config": {
+        "max_pages": 100,
+        "kind": "custom",
+        "module": "wayfair",
+        "options": {}
+      },
       "careers_url": "https://www.wayfair.com/careers/jobs",
-      "support_class": "not_reliable",
-      "india_coverage": "not_applicable",
-      "verification_status": "verified_page",
-      "verified_at": "2026-11-11T00:00:00+00:00",
-      "reason": "No public listing API identified yet."
+      "support_class": "adapter",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Careers page's own JSON search (one POST, India countryId 10, full descriptions). PerimeterX-protected host: pauses if challenged."
     },
     {
       "company": "Razorpay",
@@ -1331,6 +1353,414 @@
       "verification_status": "verified_live",
       "verified_at": "2026-11-28T00:00:00+00:00",
       "reason": "Public Greenhouse feed returned India roles and a sampled job description."
+    },
+    {
+      "company": "IBM",
+      "label": "main",
+      "platform": "custom",
+      "config": {
+        "max_pages": 100,
+        "kind": "custom",
+        "module": "ibm",
+        "options": {}
+      },
+      "careers_url": "https://www.ibm.com/careers/search",
+      "support_class": "adapter",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "www-api.ibm.com/search/api/v2 is referenced by IBM's own careers search bundle (provenance found 2026-12-02). India via field_keyword_05. Descriptions are excerpts (careers.ibm.com is WAF-protected)."
+    },
+    {
+      "company": "Intel",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://intel.wd1.myworkdayjobs.com/External",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://intel.wd1.myworkdayjobs.com/External",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-11-11T00:00:00+00:00",
+      "reason": "Shared workday adapter; public data; India via source_filter."
+    },
+    {
+      "company": "Micron",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://micron.wd1.myworkdayjobs.com/External",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://micron.wd1.myworkdayjobs.com/External",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Workday feed returned India roles."
+    },
+    {
+      "company": "Cadence",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://cadence.wd1.myworkdayjobs.com/External_Careers",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://cadence.wd1.myworkdayjobs.com/External_Careers",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Workday feed returned India roles."
+    },
+    {
+      "company": "Marvell",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://marvell.wd1.myworkdayjobs.com/MarvellCareers",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://marvell.wd1.myworkdayjobs.com/MarvellCareers",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Workday feed returned India roles."
+    },
+    {
+      "company": "Salesforce",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-11-11T00:00:00+00:00",
+      "reason": "Shared workday adapter; public data; India via source_filter."
+    },
+    {
+      "company": "Snowflake",
+      "label": "main",
+      "platform": "ashby",
+      "config": {
+        "kind": "ashby",
+        "org": "snowflake"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/snowflake",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-11-11T00:00:00+00:00",
+      "reason": "Shared ashby adapter; public data; India via location_text."
+    },
+    {
+      "company": "OpenAI",
+      "label": "main",
+      "platform": "ashby",
+      "config": {
+        "kind": "ashby",
+        "org": "openai"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/openai",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Ashby feed returned India roles."
+    },
+    {
+      "company": "Anthropic",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "anthropic",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/anthropic",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "CrowdStrike",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Workday feed returned India roles."
+    },
+    {
+      "company": "Sumo Logic",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "sumologic",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/sumologic",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "New Relic",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "newrelic",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/newrelic",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "Glean",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "gleanwork",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/gleanwork",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "Atlan",
+      "label": "main",
+      "platform": "ashby",
+      "config": {
+        "kind": "ashby",
+        "org": "atlan"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/atlan",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Ashby feed returned India roles."
+    },
+    {
+      "company": "Notion",
+      "label": "main",
+      "platform": "ashby",
+      "config": {
+        "kind": "ashby",
+        "org": "notion"
+      },
+      "careers_url": "https://jobs.ashbyhq.com/notion",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Ashby feed returned India roles."
+    },
+    {
+      "company": "Figma",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "figma",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/figma",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "Citi",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://citi.wd5.myworkdayjobs.com/2",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://citi.wd5.myworkdayjobs.com/2",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Workday feed returned India roles."
+    },
+    {
+      "company": "Squarepoint Capital",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "squarepointcapital",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/squarepointcapital",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "IMC Trading",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "imc",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/imc",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "DoorDash",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "doordashusa",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/doordashusa",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "Samsara",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "samsara",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/samsara",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "Druva",
+      "label": "main",
+      "platform": "greenhouse",
+      "config": {
+        "kind": "greenhouse",
+        "board_token": "druva",
+        "api_host": "boards-api.greenhouse.io"
+      },
+      "careers_url": "https://job-boards.greenhouse.io/druva",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Greenhouse feed returned India roles."
+    },
+    {
+      "company": "Sprinklr",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://sprinklr.wd1.myworkdayjobs.com/Careers",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://sprinklr.wd1.myworkdayjobs.com/Careers",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Workday feed returned India roles."
+    },
+    {
+      "company": "Expedia",
+      "label": "main",
+      "platform": "workday",
+      "config": {
+        "kind": "workday",
+        "url": "https://expedia.wd108.myworkdayjobs.com/search",
+        "india_strategy": "auto",
+        "facet_param": null,
+        "split_facet_param": null,
+        "max_pages": 150
+      },
+      "careers_url": "https://expedia.wd108.myworkdayjobs.com/search",
+      "support_class": "auto",
+      "india_coverage": "confirmed",
+      "verification_status": "verified_live",
+      "verified_at": "2026-12-02T00:00:00+00:00",
+      "reason": "Public Workday feed returned India roles."
     }
   ]
 }

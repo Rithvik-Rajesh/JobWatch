@@ -1,4 +1,10 @@
-"""Public Amazon Jobs feed. The listing already contains the full description."""
+"""Public Amazon Jobs feed. The listing already contains the full description.
+
+Source filters (site `options`, each overridable): by default the search excludes manager roles
+(`is_manager[]=0`) and keeps the corporate job function, dropping warehouse/fulfilment and customer-service
+roles before they are downloaded. `categories` (e.g. ["software-development"]) narrows further; set
+`"source_filters": false` to list every India job.
+"""
 
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -11,6 +17,21 @@ from app.models.enums import DatePrecision
 
 BASE_URL = "https://www.amazon.jobs"
 PAGE_SIZE = 50
+CORPORATE_FUNCTION = "job_function_corporate_80rdb4"
+
+
+def source_filter_params(options: dict) -> dict[str, list[str]]:
+    if options.get("source_filters", True) is False:
+        return {}
+    params: dict[str, list[str]] = {}
+    if options.get("exclude_managers", True):
+        params["is_manager[]"] = ["0"]
+    functions = options.get("job_function_ids", [CORPORATE_FUNCTION])
+    if functions:
+        params["job_function_id[]"] = [str(f) for f in functions]
+    if categories := options.get("categories"):
+        params["category[]"] = [str(c) for c in categories]
+    return params
 
 
 class AmazonAdapter:
@@ -29,9 +50,10 @@ class AmazonAdapter:
         total = 0
         for page in range(config.max_pages):
             offset = page * PAGE_SIZE
-            params = {"offset": offset, "result_limit": PAGE_SIZE, "sort": "recent"}
+            params: dict = {"offset": offset, "result_limit": PAGE_SIZE, "sort": "recent"}
             if india_only:
                 params["normalized_country_code[]"] = "IND"
+            params.update(source_filter_params(config.options))
             data = await http.get_json(f"{BASE_URL}/en/search.json", params=params)
             if not isinstance(data, dict) or data.get("error") or not isinstance(data.get("jobs"), list):
                 raise SchemaChanged("Amazon Jobs response did not contain a jobs list")

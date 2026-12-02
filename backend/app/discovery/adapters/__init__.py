@@ -20,6 +20,11 @@ _REGISTRY: dict[str, str] = {
     "custom:atlassian": "app.discovery.adapters.public_feeds:AtlassianAdapter",
     "custom:grab": "app.discovery.adapters.public_feeds:GrabAdapter",
     "custom:amd": "app.discovery.adapters.public_feeds:IcimsJibeAdapter",
+    "custom:wayfair": "app.discovery.adapters.wayfair:WayfairAdapter",
+    "custom:deutsche_bank": "app.discovery.adapters.beesite:DeutscheBankAdapter",
+    "custom:ibm": "app.discovery.adapters.ibm:IbmAdapter",
+    "custom:intuit": "app.discovery.adapters.talentbrew:TalentBrewAdapter",
+    "custom:servicenow": "app.discovery.adapters.smartrecruiters:SmartRecruitersAdapter",
 }
 
 

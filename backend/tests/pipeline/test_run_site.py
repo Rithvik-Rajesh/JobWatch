@@ -136,6 +136,23 @@ async def test_detail_is_fetched_only_for_new_jobs(env, session):
     assert env.adapter.detail_calls == [] and s4.details_fetched == 0
 
 
+async def test_rejected_titles_skip_the_jd_request_but_are_stored_as_not_fresher(env, session):
+    s = await env.run(
+        listing(
+            lp("A", "Software Engineer"),
+            lp("B", "Senior Software Engineer"),
+            lp("C", "Engineering Manager", has_full_detail=True),  # free detail: still read
+        )
+    )
+    assert sorted(env.adapter.detail_calls) == ["A", "C"] and s.details_fetched == 1 and s.postings_new == 3
+    stored = await postings(session, env.site)
+    assert stored["B"].detail_fetched_at is None and stored["C"].detail_fetched_at == T0
+    job = await session.get(Job, stored["B"].job_id)
+    assert job.is_fresher_role is False and job.classified_by == "rules:title-rejection"
+    run = await session.scalar(select(ScrapeRun).order_by(ScrapeRun.id.desc()))
+    assert {"code": "details_skipped_title_rejection", "count": 1} in run.warnings
+
+
 async def test_has_full_detail_still_calls_detail_but_not_counted(env, session):
     s = await env.run(listing(lp("A", has_full_detail=True)))
     assert env.adapter.detail_calls == ["A"] and s.details_fetched == 0 and s.postings_new == 1

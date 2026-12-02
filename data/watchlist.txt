@@ -78,3 +78,27 @@ HighRadius
 LogicMonitor
 MongoDB
 Okta
+IBM
+Intel
+Micron
+Cadence
+Marvell
+Salesforce
+Snowflake
+OpenAI
+Anthropic
+CrowdStrike
+Sumo Logic
+New Relic
+Glean
+Atlan
+Notion
+Figma
+Citi
+Squarepoint Capital
+IMC Trading
+DoorDash
+Samsara
+Druva
+Sprinklr
+Expedia

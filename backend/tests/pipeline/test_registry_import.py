@@ -167,20 +167,20 @@ async def test_matches_existing_company_by_name_or_alias(session, tmp_path):
 
 def test_real_registry_parses_all_rows():
     rows = parse_registry(REAL_CSV)
-    assert len(rows) == 105 and len({(r.company, r.label) for r in rows}) == 105
+    assert len(rows) == 125 and len({(r.company, r.label) for r in rows}) == 125
     valid = [r for r in rows if r.valid]
-    assert len(valid) == 104
+    assert len(valid) == 124
     bad = [r for r in rows if not r.valid]
     assert [(r.company, r.label) for r in bad] == [("Salesforce", "subsidiary_sites_checked")]  # placeholder, no site
     assert Counter(r.platform.value for r in valid) == {
-        "none": 34,
-        "workday": 23,
-        "greenhouse": 21,
-        "custom": 11,
+        "none": 29,
+        "workday": 31,
+        "greenhouse": 31,
+        "custom": 15,
         "eightfold": 6,
         "lever": 4,
         "oracle_hcm": 4,
-        "ashby": 1,
+        "ashby": 4,
     }
     assert all(r.evidence["csv"]["company"] == r.company for r in valid)
     assert sum(1 for r in valid if r.evidence["verification"]) >= 85
@@ -192,16 +192,16 @@ def test_real_registry_parses_all_rows():
 async def test_real_registry_dry_run_then_apply_is_idempotent(session):
     before = await session.scalar(select(func.count()).select_from(CareerSite))
     dry = await import_registry(session, REAL_CSV)
-    assert dry.rows == 105 and dry.valid_rows == 104 and len(dry.errors) == 1 and not dry.applied
+    assert dry.rows == 125 and dry.valid_rows == 124 and len(dry.errors) == 1 and not dry.applied
     assert await session.scalar(select(func.count()).select_from(CareerSite)) == before
 
     applied = await import_registry(session, REAL_CSV, apply=True)
-    assert applied.sites_created == 104 and applied.companies_created > 80
+    assert applied.sites_created == 124 and applied.companies_created > 80
     monitored = await session.scalar(select(func.count()).select_from(CareerSite).where(CareerSite.monitoring_enabled))
     assert monitored == 0
     again = await import_registry(session, REAL_CSV, apply=True)
     assert (again.companies_created, again.sites_created, again.sites_updated) == (0, 0, 0)
-    assert again.sites_unchanged == 104
+    assert again.sites_unchanged == 124
 
 
 async def test_shareable_json_sync_updates_existing_sites(session):

@@ -64,6 +64,26 @@ calling an LLM. Unsupported or restricted portals stay visible with their reason
 Grab uses its public XML job feed. Atlassian uses its careers-page JSON feed, and AMD uses a
 paginated iCIMS feed. All three provide descriptions in their listing responses.
 
+More company-specific scrapers live in `backend/app/discovery/adapters/`:
+
+| Company | Source | Detail |
+|---|---|---|
+| Wayfair | the careers page's JSON search (one POST, India `countryId` 10) | included in the listing |
+| Deutsche Bank | the beesite JSON API behind careers.db.com (India country 81) | `/jobhtml/<id>.json` |
+| IBM | `www-api.ibm.com/search/api/v2`, used by IBM's own careers search | excerpt only (job pages are WAF-protected) |
+| Intuit | TalentBrew `/location/india-jobs/...` pages (robots blocks `/search-jobs/`) | JobPosting JSON-LD on the job page |
+| ServiceNow | public SmartRecruiters career page HTML (the robots-disallowed API host is never called) | schema.org microdata on the job page |
+
+TalentBrew and SmartRecruiters companies are configured in the `SITES` / `COMPANIES` maps of their modules.
+
+Some sources also filter by seniority or job type before anything is downloaded. These filters are on by
+default and can be changed in the site's config `options`:
+
+| Site | Default source filter | Options |
+|---|---|---|
+| Amazon | `is_manager[]=0` and the corporate job function (drops warehouse and customer-service roles) | `exclude_managers`, `job_function_ids`, `categories` (e.g. `["software-development"]`), `source_filters: false` |
+| Deutsche Bank | career levels Analyst, Associate, No Corporate Title and N/A (skips AVP, VP, Director, MD) | `career_levels` (list of codes), `source_filters: false` |
+
 Anyone with a JobWatch checkout can import the shared file into their own migrated database:
 
 ```bash
@@ -110,7 +130,8 @@ the Fresher filter uses the model verdict rather than a title/experience heurist
 The classifier avoids unnecessary model calls:
 
 - Seniority words such as Manager, Staff, Lead, Senior, Principal, Director, Head, and Architect are
-  immediately marked not fresher-friendly.
+  immediately marked not fresher-friendly. This title check runs before the JD download, so new senior
+  listings cost no detail request (the run records a `details_skipped_title_rejection` warning).
 - Explicit fresher, graduate, internship, entry-level, trainee, `0-1 years`, or "no experience
   required" wording is immediately marked fresher-friendly.
 - Only ambiguous newly discovered jobs are sent to Ollama or Gemini.
