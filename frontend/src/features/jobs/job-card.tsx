@@ -1,8 +1,9 @@
-import { ArrowUpRight, Check, MapPin, Star, X } from "lucide-react";
+import { ArrowUpRight, Check, MapPin, Sparkles, Star, X } from "lucide-react";
 import { motion } from "motion/react";
 import { CompanyLogo, companyHue } from "@/components/company-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/lib/router";
 import type { Job } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -72,6 +73,11 @@ export function JobCard({ job, index, onStatus }: { job: Job; index: number; onS
           <Experience job={job} />
         </div>
         <p className="mt-auto text-xs text-muted-foreground">Found {new Date(job.first_seen_at).toLocaleDateString()}</p>
+        {applied && (
+          <Button asChild variant="outline" size="sm" className="border-brand/30 text-brand hover:bg-soft hover:text-brand">
+            <Link href={`/nova?job=${job.id}`}><Sparkles />Prepare with Nova</Link>
+          </Button>
+        )}
         <div className="flex gap-1.5">
           <Button variant="secondary" size="sm" aria-pressed={interested} className={cn("flex-1", interested && "bg-warning text-white hover:bg-warning/90")} onClick={() => set("interested", interested)}>
             <Star className={cn(interested && "fill-current")} />
