@@ -178,6 +178,10 @@ class ResumeVersion(IdMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
     archived_at: Mapped[datetime | None]
+    # Built in the resume builder: the full content, and the rendered PDF's object key in S3.
+    content: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    storage_key: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime | None]
 
 
 class Tag(IdMixin, Base):

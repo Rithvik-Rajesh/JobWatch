@@ -34,6 +34,16 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     llm_timeout_seconds: float = Field(default=45.0, gt=0, le=180)
 
+    # Resume PDFs: S3 or any S3-compatible store (the dev compose file runs one on :8333).
+    s3_endpoint_url: str | None = "http://127.0.0.1:8333"  # unset for AWS S3
+    s3_bucket: str = "jobwatch-resumes"
+    s3_region: str = "us-east-1"
+    s3_access_key: SecretStr = SecretStr("jobwatch")
+    s3_secret_key: SecretStr = SecretStr("jobwatch")
+    # LaTeX engine used to render resumes (https://tectonic-typesetting.github.io).
+    latex_command: str = "tectonic"
+    latex_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
+
     @property
     def is_production(self) -> bool:
         return self.env == "production"

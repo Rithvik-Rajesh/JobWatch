@@ -19,6 +19,7 @@ dependencies = [
   "nh3>=0.2.18",
   "procrastinate>=3.0",
   "psycopg[binary]>=3.2",
+  "boto3>=1.44.18",
 ]
 
 [dependency-groups]
