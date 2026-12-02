@@ -58,7 +58,8 @@ open the fetch review window.
 On the dedicated **Settings** page (`/settings`), use **Sync registry** to add missing companies
 and apply scraper configuration updates from `data/companies.json`. **Download JSON** shares the
 bundled watchlist and scraper definitions. **Check all supported sites** samples the listing feed and,
-where available, one job detail. Checks save their status and timestamp without importing jobs or
+where available, one job detail, and shows a live progress panel (working, failed and remaining sites, the
+site being checked, time left, and a Stop button). Checks save their status and timestamp without importing jobs or
 calling an LLM. Unsupported or restricted portals stay visible with their reason.
 
 Grab uses its public XML job feed. Atlassian uses its careers-page JSON feed, and AMD uses a
@@ -76,13 +77,21 @@ More company-specific scrapers live in `backend/app/discovery/adapters/`:
 
 TalentBrew and SmartRecruiters companies are configured in the `SITES` / `COMPANIES` maps of their modules.
 
-Some sources also filter by seniority or job type before anything is downloaded. These filters are on by
-default and can be changed in the site's config `options`:
+Every source keeps only engineering titles before anything is stored or downloaded (setting
+`title_filters.engineering_only`, on by default). It uses the same rules as the inbox "Engineering only" toggle
+(`app/discovery/engineering.py`), so sales, consulting, account and other non-engineering roles are dropped.
+
+Some sources also filter by category or seniority on their side, so fewer listing pages are fetched. These
+filters are on by default and can be changed in the site's config `options`:
 
 | Site | Default source filter | Options |
 |---|---|---|
-| Amazon | `is_manager[]=0` and the corporate job function (drops warehouse and customer-service roles) | `exclude_managers`, `job_function_ids`, `categories` (e.g. `["software-development"]`), `source_filters: false` |
-| Deutsche Bank | career levels Analyst, Associate, No Corporate Title and N/A (skips AVP, VP, Director, MD) | `career_levels` (list of codes), `source_filters: false` |
+| Amazon | engineering job categories, `is_manager[]=0`, corporate job function | `categories`, `exclude_managers`, `job_function_ids`, `source_filters: false` |
+| IBM | Software Engineering, Data & Analytics, Infrastructure & Technology, Security | `categories`, `source_filters: false` |
+| Deutsche Bank | Technology category; Analyst, Associate, No Corporate Title and N/A levels (skips AVP, VP, Director, MD) | `profession_categories`, `career_levels`, `source_filters: false` |
+
+US remote locations written as "Remote - AZ" or "Remote - SF Bay Area" are treated as US jobs and not stored.
+The fetch review window lists only jobs confirmed to be in India.
 
 Anyone with a JobWatch checkout can import the shared file into their own migrated database:
 

@@ -5,6 +5,10 @@ ibm.com/careers/search is rendered by IBM's embedded search component, whose bun
 API POST https://www-api.ibm.com/search/api/v2 (appId=careers, scope careers2). India is selected with
 IBM's own country field (`field_keyword_05` = "India"); paging sorts on `_id` so pages are stable.
 
+Source filter: by default only engineering job categories (`field_keyword_08`) are requested, about 2,000 of
+~3,500 India jobs; Consulting, Enterprise Operations and Project Management are skipped. Override with
+`options.categories` or disable with `"source_filters": false`.
+
 The API returns only a description excerpt. Job pages live on careers.ibm.com, which serves a WAF challenge
 to non-browser clients, so `detail()` uses the excerpt and never requests the job page.
 """
@@ -32,6 +36,7 @@ SOURCE_FIELDS = [
     "field_keyword_18",  # career level
     "field_keyword_19",  # city, country code
 ]
+ENGINEERING_CATEGORIES = ["Software Engineering", "Data & Analytics", "Infrastructure & Technology", "Security"]
 ARRANGEMENTS = {"hybrid": WorkArrangement.hybrid, "remote": WorkArrangement.remote, "onsite": WorkArrangement.onsite}
 
 
@@ -48,6 +53,10 @@ class IbmAdapter:
     async def list(self, config: CustomConfig, india: IndiaQuery, http: Fetcher) -> ListingResult:
         india_only = india.country_codes == ("IN",)
         must: list[dict[str, Any]] = [{"term": {"field_keyword_05": "India"}}] if india_only else []
+        if config.options.get("source_filters", True) is not False:
+            categories = config.options.get("categories", ENGINEERING_CATEGORIES)
+            if categories:
+                must.append({"terms": {"field_keyword_08": [str(c) for c in categories]}})
         postings: dict[str, ListedPosting] = {}
         warnings: list[dict[str, Any]] = []
         total: int | None = None

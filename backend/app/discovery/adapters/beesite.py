@@ -8,8 +8,9 @@ Both hosts serve no robots.txt (404 -> everything allowed).
 
 Source filter: by default only career levels a fresher could hold are requested (CareerLevel.Code
 1 Analyst, 3 Associate, 6 No Corporate Title, 7 N/A), skipping AVP (2), Director (4), MD (5) and VP (8).
-Every India job carries one of these eight codes. Override with `options.career_levels` (a list of codes)
-or disable with `"source_filters": false`.
+Every India job carries one of these eight codes. The profession category is limited to Technology (1328),
+which holds every engineering-titled India job. Override with `options.career_levels` /
+`options.profession_categories` (lists of codes) or disable both with `"source_filters": false`.
 """
 
 import json
@@ -27,6 +28,7 @@ JOB_URL = "https://careers.db.com/professionals/search-roles/#/professional/job/
 INDIA_COUNTRY = 81
 PAGE_SIZE = 100
 FRESHER_CAREER_LEVELS = [1, 3, 6, 7]
+TECHNOLOGY_CATEGORIES = [1328]
 FIELDS = [
     "PositionID",
     "PositionTitle",
@@ -58,6 +60,11 @@ class DeutscheBankAdapter:
             levels = config.options.get("career_levels", FRESHER_CAREER_LEVELS)
             if levels:
                 criteria.append({"CriterionName": "CareerLevel.Code", "CriterionValue": [int(x) for x in levels]})
+            categories = config.options.get("profession_categories", TECHNOLOGY_CATEGORIES)
+            if categories:
+                criteria.append(
+                    {"CriterionName": "ProfessionCategory.Code", "CriterionValue": [int(x) for x in categories]}
+                )
         postings: dict[str, ListedPosting] = {}
         warnings: list[dict[str, Any]] = []
         total: int | None = None

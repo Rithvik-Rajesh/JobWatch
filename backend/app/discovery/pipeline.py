@@ -684,6 +684,7 @@ async def _ingest_all(
                         title=c.posting.title,
                         company=site.company_name,
                         location="; ".join(c.posting.location_texts) or None,
+                        scope=c.decision.scope.value,
                         description=(
                             (c.detail.description_text or html_to_text(c.detail.description_html))
                             if c.detail is not None

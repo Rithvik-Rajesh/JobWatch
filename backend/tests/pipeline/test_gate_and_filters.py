@@ -54,6 +54,11 @@ def posting(*texts: str, codes=(), eligibility=(), remote=None) -> ListedPosting
         (posting(), ScopeMatch.unknown, "no location"),
         (posting("India Locations"), ScopeMatch.in_scope, "country IN (text)"),
         (posting("Platforms"), ScopeMatch.unknown, "no location"),
+        (posting("Remote - AZ", "Remote - SC"), ScopeMatch.out_of_scope, "country US"),
+        (posting("Remote - CA; Remote - SF Bay Area"), ScopeMatch.out_of_scope, "country US"),
+        (posting("Remote (NY)"), ScopeMatch.out_of_scope, "country US"),
+        (posting("Remote - IN"), ScopeMatch.in_scope, "remote: India listed"),
+        (posting("Bangalore, IN", "Remote - TX"), ScopeMatch.in_scope, "city: Bengaluru"),
     ],
 )
 def test_india_gate(p, scope, reason):
@@ -101,7 +106,29 @@ def test_title_filters():
     assert not passes("Sales Engineer", f)  # exclude wins
     assert not passes("Software Engineer Intern", f)
     assert not passes("Product Designer", f)
-    assert passes("Anything at all", TitleFilterSettings())
+    assert passes("Anything at all", TitleFilterSettings(engineering_only=False))
+    assert not passes("Anything at all", TitleFilterSettings())
+
+
+@pytest.mark.parametrize(
+    ("title", "kept"),
+    [
+        ("Software Engineer", True),
+        ("Associate - Java Developer", True),
+        ("Engineer II", True),
+        ("Data Engineer-Data Platforms-Google", True),
+        ("Applied Scientist", True),
+        ("SRE", True),
+        ("Enterprise Core Account Executive - Public Sector (Arizona)", False),
+        ("Enterprise Sales Engineer - US Southeast", False),
+        ("Specialist Seller, Enterprise Core (AI Products)", False),
+        ("Customer Engineer", False),
+        ("Mechanical Engineer", False),
+        ("Product Manager", False),
+    ],
+)
+def test_engineering_only_title_filter(title, kept):
+    assert passes(title, TitleFilterSettings()) is kept
     assert not passes("Sales Lead", TitleFilterSettings(exclude=["sales"]))
     assert passes("C++ Developer", TitleFilterSettings(include=["c++"]))
 

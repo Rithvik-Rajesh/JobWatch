@@ -73,6 +73,9 @@ class TitleFilterSettings(BaseModel):
 
     include: list[str] = Field(default_factory=list)
     exclude: list[str] = Field(default_factory=list)
+    # Keep only engineering roles (app.discovery.engineering), so sales, consulting and other non-engineering
+    # listings are never stored or downloaded. Applied together with include/exclude.
+    engineering_only: bool = True
 
     @field_validator("include", "exclude")
     @classmethod

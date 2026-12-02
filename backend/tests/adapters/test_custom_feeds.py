@@ -10,9 +10,10 @@ import pytest
 
 from app.discovery.adapters import get_adapter
 from app.discovery.adapters.amazon import BASE_URL as AMAZON_URL
-from app.discovery.adapters.amazon import CORPORATE_FUNCTION
+from app.discovery.adapters.amazon import CORPORATE_FUNCTION, ENGINEERING_CATEGORIES
 from app.discovery.adapters.base import IndiaQuery, SchemaChanged
-from app.discovery.adapters.beesite import API, FIELDS, FRESHER_CAREER_LEVELS, PAGE_SIZE
+from app.discovery.adapters.beesite import API, FIELDS, FRESHER_CAREER_LEVELS, PAGE_SIZE, TECHNOLOGY_CATEGORIES
+from app.discovery.adapters.ibm import ENGINEERING_CATEGORIES as IBM_CATEGORIES
 from app.discovery.adapters.ibm import SEARCH_URL, SOURCE_FIELDS
 from app.discovery.adapters.wayfair import SEARCH_URL as WAYFAIR_URL
 from app.discovery.configs import CustomConfig
@@ -40,7 +41,14 @@ def amazon_params(**extra) -> dict:
 @pytest.mark.parametrize(
     ("options", "filters"),
     [
-        ({}, {"is_manager[]": ["0"], "job_function_id[]": [CORPORATE_FUNCTION]}),
+        (
+            {},
+            {
+                "is_manager[]": ["0"],
+                "job_function_id[]": [CORPORATE_FUNCTION],
+                "category[]": ENGINEERING_CATEGORIES,
+            },
+        ),
         (
             {"categories": ["software-development"]},
             {
@@ -49,7 +57,7 @@ def amazon_params(**extra) -> dict:
                 "category[]": ["software-development"],
             },
         ),
-        ({"exclude_managers": False, "job_function_ids": []}, {}),
+        ({"exclude_managers": False, "job_function_ids": [], "categories": []}, {}),
         ({"source_filters": False, "categories": ["software-development"]}, {}),
     ],
 )
@@ -136,10 +144,16 @@ async def test_wayfair_schema_change():
 # ───────────────────────────── Deutsche Bank ─────────────────────────────
 
 
-def beesite_params(page: int, levels: list[int] | None = FRESHER_CAREER_LEVELS) -> dict:
+def beesite_params(
+    page: int,
+    levels: list[int] | None = FRESHER_CAREER_LEVELS,
+    categories: list[int] | None = TECHNOLOGY_CATEGORIES,
+) -> dict:
     criteria = [{"CriterionName": "PositionLocation.Country", "CriterionValue": 81}]
     if levels:
         criteria.append({"CriterionName": "CareerLevel.Code", "CriterionValue": levels})
+    if categories:
+        criteria.append({"CriterionName": "ProfessionCategory.Code", "CriterionValue": categories})
     query = {
         "LanguageCode": "en",
         "SearchParameters": {
@@ -190,13 +204,18 @@ async def test_deutsche_bank_paginates_and_fetches_detail():
 
 
 @pytest.mark.parametrize(
-    ("options", "levels"),
-    [({"career_levels": [1]}, [1]), ({"source_filters": False}, None), ({"career_levels": []}, None)],
+    ("options", "levels", "categories"),
+    [
+        ({"career_levels": [1]}, [1], TECHNOLOGY_CATEGORIES),
+        ({"profession_categories": [1328, 1335]}, FRESHER_CAREER_LEVELS, [1328, 1335]),
+        ({"source_filters": False}, None, None),
+        ({"career_levels": [], "profession_categories": []}, None, None),
+    ],
 )
-async def test_deutsche_bank_career_level_filter_options(options, levels):
+async def test_deutsche_bank_source_filter_options(options, levels, categories):
     http = FixtureFetcher()
     result = {"SearchResultCount": 1, "SearchResultCountAll": 1, "SearchResultItems": [beesite_item(7)]}
-    http.add("GET", f"{API}/search/", {"SearchResult": result}, params=beesite_params(0, levels))
+    http.add("GET", f"{API}/search/", {"SearchResult": result}, params=beesite_params(0, levels, categories))
     listed = await get_adapter("custom", "deutsche_bank").list(cfg("deutsche_bank", **options), INDIA, http)
     assert listed.complete and [p.external_id for p in listed.postings] == ["7"]
 
@@ -204,11 +223,14 @@ async def test_deutsche_bank_career_level_filter_options(options, levels):
 # ───────────────────────────── IBM ─────────────────────────────
 
 
-def ibm_body(page: int) -> dict:
+def ibm_body(page: int, categories: list[str] | None = IBM_CATEGORIES) -> dict:
+    must: list[dict] = [{"term": {"field_keyword_05": "India"}}]
+    if categories:
+        must.append({"terms": {"field_keyword_08": categories}})
     return {
         "appId": "careers",
         "scopes": ["careers2"],
-        "query": {"bool": {"must": [{"term": {"field_keyword_05": "India"}}]}},
+        "query": {"bool": {"must": must}},
         "size": 100,
         "from": page * 100,
         "sort": [{"_id": "asc"}],
@@ -258,6 +280,17 @@ async def test_ibm_invalid_row_marks_incomplete():
     )
     result = await get_adapter("custom", "ibm").list(cfg("ibm"), INDIA, http)
     assert not result.complete and len(result.postings) == 1
+
+
+@pytest.mark.parametrize(
+    ("options", "categories"),
+    [({"categories": ["Software Engineering"]}, ["Software Engineering"]), ({"source_filters": False}, None)],
+)
+async def test_ibm_category_filter_options(options, categories):
+    body = {"hits": {"total": {"value": 1}, "hits": [ibm_hit(1)]}}
+    http = FixtureFetcher().add("POST", SEARCH_URL, body, json_body=ibm_body(0, categories))
+    result = await get_adapter("custom", "ibm").list(cfg("ibm", **options), INDIA, http)
+    assert result.complete and [p.external_id for p in result.postings] == ["1"]
 
 
 # ───────────────────────────── Intuit (TalentBrew) ─────────────────────────────

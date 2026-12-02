@@ -179,7 +179,7 @@ async def test_detail_failure_still_stores_new_job_without_retrying_existing(env
 
 
 async def test_idempotent_rerun(env, session):
-    result = listing(lp("A"), lp("B", "Data Engineer", "Hyderabad"), lp("C", "Analyst", "2 Locations"))
+    result = listing(lp("A"), lp("B", "Data Engineer", "Hyderabad"), lp("C", "Platform Engineer", "2 Locations"))
     s1 = await env.run(result)
     models = (Job, Posting, JobVersion)
     before = [await count(session, m) for m in models]

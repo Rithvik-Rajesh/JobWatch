@@ -68,7 +68,8 @@ def _record_progress(site: str, event: dict[str, Any]) -> None:
             _state["ai_checked"] += 1
     elif stage == "stored":
         _state["stored_jobs"] += 1
-        if event.get("job_id"):
+        # Jobs whose India location could not be confirmed stay in the location-review queue, not the review window.
+        if event.get("job_id") and event.get("scope", "in_scope") == "in_scope":
             _state["jobs"].append(
                 {
                     "job_id": event["job_id"],

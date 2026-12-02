@@ -24,6 +24,25 @@ _REMOTE_RE = re.compile(r"\b(?:fully\s+)?(?:remote|wfh|work\s+from\s+home|virtua
 
 _LABEL_SUFFIX_RE = re.compile(r"\s+(?:locations?|offices?|hubs?)\s*$", re.I)
 
+# "Remote - AZ", "Remote - SF Bay Area": US remote roles written with only a state code or US area name. The
+# location normalizer needs a city before it reads a state code, so these would otherwise stay "unknown".
+_REMOTE_AREA_RE = re.compile(r"^\s*(?:fully\s+)?remote\s*[-\u2013\u2014:,(]\s*(?P<area>[^()]+?)\s*\)?\s*$", re.I)
+# "IN" is left out: "Remote - IN" is read as India by the normalizer.
+_US_STATE_CODES = {
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IA", "KS", "KY", "LA", "ME",
+    "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
+    "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+}  # fmt: skip
+_US_AREAS = {"sf bay area", "bay area", "san francisco bay area", "nyc", "us east", "us west", "us central"}
+
+
+def _us_remote_area(text: str) -> bool:
+    for piece in re.split(r"\s*[;|\n]\s*", text):
+        m = _REMOTE_AREA_RE.match(piece)
+        if m and (m.group("area") in _US_STATE_CODES or m.group("area").lower() in _US_AREAS):
+            return True
+    return False
+
 
 def _parse(text: str):
     """parse_locations, plus org labels like 'India Locations' (suffix dropped only when nothing else resolves)."""
@@ -67,7 +86,12 @@ def evaluate_listing(posting: ListedPosting, detail: DetailRecord | None, cfg: L
     for text in texts:
         is_remote = bool(_REMOTE_RE.search(text))
         saw_remote_text = saw_remote_text or is_remote
-        for loc in _parse(text):
+        locs = _parse(text)
+        if not any(loc.country_code for loc in locs) and _us_remote_area(text):
+            if "US" not in other_countries:
+                other_countries.append("US")
+            continue
+        for loc in locs:
             cc = loc.country_code
             if not cc:
                 continue

@@ -9,6 +9,7 @@ from sqlalchemy import and_, case, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import Page, PageParams
+from app.discovery.engineering import HARDWARE_TITLE, NON_TECH_TITLE, TECH_JD, TECH_TITLE
 from app.jobs import scope as scope_policy
 from app.jobs.schemas import (
     CompanyRef,
@@ -167,16 +168,6 @@ def job_conditions(
 FRESHER_TITLE = r"\m(intern|internship|graduate|grad|fresher|entry[- ]level|trainee|apprentice|new grad)\M"
 INTERN_TITLE = r"\m(intern|internship|interns)\M"
 SENIOR_TITLE = r"\m(senior|sr|lead|principal|staff|manager|director|head|vp|vice president|architect|avp|pmts|smts|lmts|distinguished|fellow)\M"
-SOFTWARE_TITLE = r"(software|developer|\msde\M|\mswe\M|programmer|full[ -]?stack|back[ -]?end|front[ -]?end|devops|\msre\M|cloud|mobile|android|\mios\M|web)"
-TECH_TITLE = (
-    SOFTWARE_TITLE[:-1]
-    + r"|data (engineer|scien)|big data|analytics engineer|machine learning|\mml\M|\mai\M|artificial intelligence"
-    r"|deep learning|\mnlp\M|computer vision|\mllm|genai|applied scien|research (engineer|scien)|platform engineer"
-    r"|site reliability|security engineer|security research|qa engineer|test engineer|sdet|automation engineer|member of technical staff)"
-)
-HARDWARE_TITLE = r"(silicon|asic|\msoc\M|\mrtl\M|vlsi|analog|\mpcb\M|mechanical|electrical|hardware|layout|package design|physical design|verification|validation|circuit|chip|semiconductor|manufacturing|process engineer|aero|structur|thermal|stress|propulsion|avionic|aerospace|civil|chemical|materials|mechatronic|cabin|flight|airworthiness|maintenance|technical data|rf |wireless|antenna|optical|photonic|power electronics|embedded hardware)"
-NON_TECH_TITLE = r"\m(sales|account executive|account manager|marketing|recruit|recruiter|talent|sourcer|\mhr\M|human resources|finance|accountant|legal|counsel|content|writer|editor|customer|support specialist|business development|operations|procurement|payroll|audit|compliance|relationship manager|banker|teller|graphic|designer|product manag|product design|program manag|project manag|patent|business analyst|consultant|scrum)\M"
-TECH_JD = r"\m(python|java|golang|c\+\+|typescript|javascript|kubernetes|docker|microservices|pytorch|tensorflow|spark|sql|react|node\.?js|distributed systems|data pipelines|machine learning)\M"
 
 
 def _order_by(filters: JobFilters):

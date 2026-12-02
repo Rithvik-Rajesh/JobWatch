@@ -105,6 +105,27 @@
   .scraper-note { color:var(--muted); font-size:12px; }
   .scraper-row .badge { white-space:nowrap; }
   .scraper-row button { padding:5px 10px; }
+  .check-run { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:16px 18px; margin:0 0 14px; }
+  .check-run header { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .check-run h2 { font-size:15px; margin:0; }
+  .check-run header .grow { flex:1; }
+  .check-run header button { padding:5px 12px; }
+  .check-bar { display:flex; height:10px; border-radius:99px; overflow:hidden; background:var(--raised); margin:12px 0 10px; }
+  .check-bar span { height:100%; transition:width .3s; }
+  .check-bar .ok { background:var(--ok); } .check-bar .bad { background:var(--bad); } .check-bar .now { background:var(--accent); }
+  .check-legend { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .check-legend b { color:var(--text); }
+  .check-now { margin:10px 0 0; font-size:13px; }
+  .check-grid { display:grid; grid-template-columns:repeat(auto-fill, 14px); gap:4px; margin:14px 0 4px; }
+  .check-grid i { width:14px; height:14px; border-radius:3px; background:var(--raised); border:1px solid var(--line); }
+  .check-grid i.works { background:var(--ok); border-color:var(--ok); }
+  .check-grid i.failed { background:var(--bad); border-color:var(--bad); }
+  .check-grid i.checking { background:var(--accent); border-color:var(--accent); animation:pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity:1; } to { opacity:.35; } }
+  @media (prefers-reduced-motion: reduce) { .check-grid i.checking { animation:none; } }
+  .check-log { list-style:none; margin:10px 0 0; padding:0; display:grid; gap:6px; font-size:12px; }
+  .check-log li { display:flex; gap:8px; align-items:center; min-width:0; }
+  .check-log li span:last-child { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   @media (max-width:740px) {
     .settings { padding:22px 12px; }
     .scraper-stats { grid-template-columns:repeat(2,1fr); }
@@ -281,6 +302,7 @@
     </div>
   </header>
   <div id="scraperStats" class="scraper-stats" aria-label="Filter sites by status"></div>
+  <section id="checkRun" class="check-run" aria-label="Site check progress" hidden></section>
   <p id="scraperStatus" class="small muted" role="status"></p>
   <section class="scraper-panel" aria-label="Career sites">
     <div class="scraper-tools">
@@ -441,16 +463,82 @@ async function loadScrapers() {
   scraperCompanies = await api("/settings/scrapers");
   renderScrapers();
 }
+let checkRun = null;  // {items:[{site, company, state, note}], startedAt, finishedAt, stopping, stopped}
+const fmtDuration = ms => {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  return sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, "0")}s`;
+};
+function renderCheckRun() {
+  const box = $("checkRun");
+  if (!checkRun || checkRun.items.length < 2) { box.hidden = true; return; }
+  box.hidden = false;
+  const items = checkRun.items;
+  const count = state => items.filter(item => item.state === state).length;
+  const works = count("works"), failed = count("failed"), done = works + failed;
+  const total = items.length, running = !checkRun.finishedAt;
+  const timing = checkTiming();
+  const current = items.find(item => item.state === "checking");
+  const pct = n => `${(n / total * 100).toFixed(2)}%`;
+  const title = running
+    ? (checkRun.stopping ? "Stopping after this site…" : `Checking sites · ${done} of ${total}`)
+    : `${checkRun.stopped ? "Stopped" : "Finished"} · ${done} of ${total} sites checked`;
+  const recent = items.filter(item => item.state === "works" || item.state === "failed")
+    .sort((a, b) => b.finishedAt - a.finishedAt).slice(0, 6);
+  box.innerHTML = `<header>
+      <h2>${esc(title)}</h2>
+      <span id="checkElapsed" class="small muted">${timing}</span>
+      <span class="grow"></span>
+      ${running ? `<button id="stopChecks" ${checkRun.stopping ? "disabled" : ""}>Stop</button>` : `<button id="closeCheckRun">Close</button>`}
+    </header>
+    <div class="check-bar" role="progressbar" aria-label="Sites checked" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}">
+      <span class="ok" style="width:${pct(works)}"></span><span class="bad" style="width:${pct(failed)}"></span><span class="now" style="width:${current ? pct(1) : "0%"}"></span>
+    </div>
+    <div class="check-legend">
+      <span><b>${works}</b> working</span><span><b>${failed}</b> failed</span><span><b>${total - done}</b> remaining</span>
+      <span>${Math.round(done / total * 100)}% done</span>
+    </div>
+    ${current ? `<p class="check-now">Now checking <strong>${esc(current.company)}</strong> <span class="muted">${esc(current.label)}</span></p>` : ""}
+    <div class="check-grid" aria-hidden="true">${items.map(item =>
+      `<i class="${item.state}" title="${esc(`${item.company} · ${item.label}: ${scraperLabels[item.state] || "Waiting"}${item.note ? ` · ${item.note}` : ""}`)}"></i>`).join("")}</div>
+    ${recent.length ? `<ul class="check-log" aria-label="Latest results">${recent.map(item =>
+      `<li><span class="dot ${item.state === "works" ? "ok" : "bad"}"></span><strong>${esc(item.company)}</strong><span>${esc(item.note || "")}</span></li>`).join("")}</ul>` : ""}`;
+  const stop = $("stopChecks");
+  if (stop) stop.onclick = () => { checkRun.stopping = true; renderCheckRun(); };
+  const close = $("closeCheckRun");
+  if (close) close.onclick = () => { checkRun = null; renderCheckRun(); };
+}
+function checkTiming() {
+  const items = checkRun.items;
+  const done = items.filter(item => item.state === "works" || item.state === "failed").length;
+  const elapsed = (checkRun.finishedAt || Date.now()) - checkRun.startedAt;
+  const eta = !checkRun.finishedAt && done ? fmtDuration(elapsed / done * (items.length - done)) : "";
+  return `${fmtDuration(elapsed)} elapsed${eta ? ` · about ${eta} left` : ""}`;
+}
+// Tick only the clock, so tooltips and the Stop button are not rebuilt every second.
+setInterval(() => {
+  if (checkRun && !checkRun.finishedAt && $("checkElapsed")) $("checkElapsed").textContent = checkTiming();
+}, 1000);
+
 async function checkScrapers(sites, resume = false) {
   if (checkingScrapers) return;
   checkingScrapers = true;
+  const companyOf = new Map(scraperCompanies.flatMap(({company, sites}) => sites.map(site => [site, company])));
+  checkRun = {
+    startedAt: Date.now(), finishedAt: null, stopping: false, stopped: false,
+    items: sites.map(site => ({site, company: companyOf.get(site) || "", label: site.label === "main" ? "Main site" : site.label,
+      state: "unchecked", note: "", finishedAt: 0})),
+  };
   let done = 0;
   let requestErrors = 0;
   try {
-    for (const site of sites) {
+    for (const item of checkRun.items) {
+      if (checkRun.stopping) { checkRun.stopped = true; break; }
+      const site = item.site;
       const priorStatus = site.status;
       site.status = "checking";
+      item.state = "checking";
       renderScrapers();
+      renderCheckRun();
       $("scraperStatus").textContent = `Checked ${done} of ${sites.length} sites`;
       try {
         site.check = await api(`/settings/scrapers/${site.id}/check${resume ? "?resume=true" : ""}`, {method:"POST"});
@@ -460,14 +548,21 @@ async function checkScrapers(sites, resume = false) {
         requestErrors++;
       }
       site.status = resume && !site.requestError && site.check.resumed ? "unchecked" : priorStatus;
+      item.state = !site.requestError && site.check?.ok ? "works" : "failed";
+      const sampled = site.check?.sampled != null ? `${site.check.sampled} listings sampled` : "";
+      item.note = site.requestError || [sampled, site.check?.reason].filter(Boolean).join(" · ");
+      item.finishedAt = Date.now();
       done++;
     }
-    $("scraperStatus").textContent = requestErrors
+    const stopped = checkRun.stopped ? ` · stopped, ${sites.length - done} not checked` : "";
+    $("scraperStatus").textContent = (requestErrors
       ? `${done - requestErrors} of ${done} checks completed · ${requestErrors} request errors`
-      : `Finished checking ${done} ${done === 1 ? "site" : "sites"}`;
+      : `Finished checking ${done} ${done === 1 ? "site" : "sites"}`) + stopped;
   } finally {
     checkingScrapers = false;
+    checkRun.finishedAt = Date.now();
     renderScrapers();
+    renderCheckRun();
   }
 }
 $("scraperSearch").oninput = renderScrapers;

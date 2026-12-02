@@ -2,8 +2,9 @@
 
 Source filters (site `options`, each overridable): by default the search excludes manager roles
 (`is_manager[]=0`) and keeps the corporate job function, dropping warehouse/fulfilment and customer-service
-roles before they are downloaded. `categories` (e.g. ["software-development"]) narrows further; set
-`"source_filters": false` to list every India job.
+roles before they are downloaded. `categories` defaults to Amazon's engineering job categories (about 670 of
+~1,460 non-manager corporate India jobs); set `"categories": []` for all categories or `"source_filters": false`
+to list every India job.
 """
 
 from contextlib import suppress
@@ -18,6 +19,18 @@ from app.models.enums import DatePrecision
 BASE_URL = "https://www.amazon.jobs"
 PAGE_SIZE = 50
 CORPORATE_FUNCTION = "job_function_corporate_80rdb4"
+ENGINEERING_CATEGORIES = [
+    "software-development",
+    "machine-learning-science",
+    "data-science",
+    "research-science",
+    "systems-quality-security-engineering",
+    "hardware-development",
+    "solutions-architect",
+    "business-intelligence",
+    "database-administration",
+    "operations-it-support-engineering",
+]
 
 
 def source_filter_params(options: dict) -> dict[str, list[str]]:
@@ -29,7 +42,7 @@ def source_filter_params(options: dict) -> dict[str, list[str]]:
     functions = options.get("job_function_ids", [CORPORATE_FUNCTION])
     if functions:
         params["job_function_id[]"] = [str(f) for f in functions]
-    if categories := options.get("categories"):
+    if categories := options.get("categories", ENGINEERING_CATEGORIES):
         params["category[]"] = [str(c) for c in categories]
     return params
 

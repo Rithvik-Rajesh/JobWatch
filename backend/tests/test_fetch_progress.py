@@ -20,3 +20,10 @@ def test_live_progress_counts_rules_ai_and_storage():
     assert fetch_all._state["ai_checked"] == 1
     assert fetch_all._state["stored_jobs"] == 1
     assert [item["stage"] for item in fetch_all._state["activity"]] == ["classified", "classified", "stored"]
+
+
+def test_review_window_lists_only_jobs_confirmed_in_india():
+    fetch_all._state = fetch_all._fresh_state()
+    fetch_all._record_progress("Acme", {"stage": "stored", "job_id": 1, "title": "A", "scope": "in_scope"})
+    fetch_all._record_progress("Acme", {"stage": "stored", "job_id": 2, "title": "B", "scope": "unknown"})
+    assert [job["job_id"] for job in fetch_all._state["jobs"]] == [1]
