@@ -60,6 +60,14 @@ The library holds all your projects; tick the ones that fit a job, adjust the wo
 Saved resumes are stored as data in Postgres and as PDFs in S3. `make db-up` starts a local S3-compatible store
 (SeaweedFS on port 8333); set the `JOBWATCH_S3_*` variables to use an AWS bucket instead. Use `**text**` for bold.
 
+## ATS match
+
+The **ATS match** page scores a saved or uploaded resume (PDF or text) against a job from JobWatch or a pasted
+description. Like the open-source checkers it is modelled on ([Resume Matcher](https://github.com/srbhr/resume-matcher),
+[ATSDev](https://github.com/CodeSpent/atsdev)), it reads the resume as plain text and is deterministic and offline:
+hard skills 45, repeated keywords 25, wording similarity 15, job title 5 and formatting checks 10
+(`backend/app/ats/scorer.py`). It lists missing skills and keywords to work into a tailored resume.
+
 ## Run the UI
 
 Start Ollama in one terminal:

@@ -4,7 +4,9 @@ const HEADERS = { "Content-Type": "application/json", "X-JobWatch-Client": "web"
 export const UNAUTHORIZED = "jobwatch:unauthorized";
 
 export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(API + path, { credentials: "same-origin", headers: HEADERS, ...init });
+  // Form uploads set their own multipart Content-Type.
+  const headers = init.body instanceof FormData ? { "X-JobWatch-Client": "web" } : HEADERS;
+  const response = await fetch(API + path, { credentials: "same-origin", headers, ...init });
   if (response.status === 401) {
     window.dispatchEvent(new Event(UNAUTHORIZED));
     throw new Error("unauthorized");
