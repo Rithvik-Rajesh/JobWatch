@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@/lib/router";
 
 interface Props {
-  page: "jobs" | "settings";
+  page: "jobs" | "resume" | "settings";
   theme: string;
   onToggleTheme: () => void;
   onLogout: () => void;
@@ -23,6 +23,7 @@ export function AppHeader({ page, theme, onToggleTheme, onLogout, children }: Pr
         <Brand />
         <nav className="ml-3 flex gap-1">
           {link("/", "Jobs", page === "jobs")}
+          {link("/resume", "Resume", page === "resume")}
           {link("/settings", "Settings", page === "settings")}
         </nav>
         <div className="flex-1" />

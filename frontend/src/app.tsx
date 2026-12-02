@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LoginPage } from "@/features/auth/login-page";
 import { JobsPage } from "@/features/jobs/jobs-page";
+import { ResumePage } from "@/features/resume/resume-page";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { api, UNAUTHORIZED } from "@/lib/api";
 import { usePath } from "@/lib/router";
@@ -36,5 +37,7 @@ export function App() {
   if (auth === "checking") return null;
   if (auth === "out") return <LoginPage onSuccess={() => setAuth("in")} />;
   const shell: Shell = { theme, onToggleTheme: () => setTheme(theme === "dark" ? "light" : "dark"), onLogout };
-  return path === "/settings" ? <SettingsPage {...shell} /> : <JobsPage {...shell} />;
+  if (path === "/settings") return <SettingsPage {...shell} />;
+  if (path === "/resume") return <ResumePage {...shell} />;
+  return <JobsPage {...shell} />;
 }
