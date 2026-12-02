@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Save to JobWatch</title><link rel="stylesheet" href="styles.css" /></head>
+  <body>
+    <main>
+      <header><span class="mark">J</span>JobWatch<a href="options.html" target="_blank">Options</a></header>
+      <section class="card" id="preview" aria-live="polite"><span class="muted">Reading this page…</span></section>
+      <label>Save as
+        <select id="status">
+          <option value="interested">Interested</option>
+          <option value="applied">Applied</option>
+          <option value="new">New</option>
+        </select>
+      </label>
+      <button id="save" disabled>Save to JobWatch</button>
+      <p class="status" id="saveStatus" role="status"></p>
+      <hr />
+      <button id="fill" class="secondary">Fill this application form</button>
+      <p class="status muted" id="fillStatus" role="status">Fills empty name, email, phone, links and education fields from your profile. Never submits.</p>
+    </main>
+    <script type="module" src="src/popup.js"></script>
+  </body>
+</html>

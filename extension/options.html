@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>JobWatch extension options</title><link rel="stylesheet" href="styles.css" /></head>
+  <body class="options">
+    <main>
+      <header><span class="mark">J</span>JobWatch extension</header>
+      <p class="muted">The extension talks only to your own JobWatch server. Set <code>JOBWATCH_CAPTURE_TOKEN</code> in <code>backend/.env</code>, restart JobWatch, and paste the same token here.</p>
+      <label>JobWatch address <input id="server" placeholder="http://localhost:8077" /></label>
+      <label>Capture token <input id="token" type="password" autocomplete="off" /></label>
+      <div class="row"><button id="save">Save</button><button id="test" class="secondary">Test connection</button></div>
+      <p class="status" id="status" role="status"></p>
+    </main>
+    <script type="module" src="src/options.js"></script>
+  </body>
+</html>

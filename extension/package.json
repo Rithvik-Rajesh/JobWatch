@@ -1,0 +1,7 @@
+{
+  "name": "jobwatch-extension",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "devDependencies": { "jsdom": "^26.0.0" }
+}
