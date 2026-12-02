@@ -35,6 +35,20 @@ def test_fallback_questions_use_projects_and_shared_skills():
     assert {q.focus for q in questions if q.kind == "technical"} <= {"Python", "Go", "PostgreSQL", "Redis"}
 
 
+def test_invented_projects_are_replaced():
+    invented = coach.Question(
+        question="Tell me about Project Phoenix and its firmware.", kind="project", focus="Project Phoenix"
+    )
+    real = coach.Question(question="How did you scale Evalify for exams?", kind="project", focus="Evalify")
+    out = coach.grounded([invented, real], RESUME, JD, "Backend Engineer", "Acme")
+    assert "Phoenix" not in " ".join(q.question for q in out)
+    assert real in out and len(out) == 2
+
+    no_projects = RESUME.model_copy(update={"projects": []})
+    out = coach.grounded([invented], no_projects, JD, "Backend Engineer", "Acme")
+    assert out and all("Phoenix" not in q.question for q in out)
+
+
 def test_references_find_projects_skills_and_resume_numbers():
     answer = "In Evalify I used PostgreSQL and Redis to handle 1,800 concurrent users, and latency fell 40%."
     found = references(answer, RESUME)

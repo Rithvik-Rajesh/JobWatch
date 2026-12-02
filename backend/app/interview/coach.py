@@ -124,12 +124,39 @@ async def generate_questions(
         f"Job: {job_title or 'Unknown title'} at {company or 'unknown company'}\n\n"
         f"Job description:\n{job_description[:8000]}"
         f"\n\nCandidate resume:\n{resume_text(resume)[:6000]}"
+        f"\n\nProjects on this resume (the only ones you may name): {_project_names(resume) or 'none'}"
     )
     try:
         answer, label = await chat_json(SYSTEM_QUESTIONS, prompt, QuestionSet)
-        return answer.questions, label
+        return grounded(answer.questions, resume, job_description, job_title, company), label
     except LlmUnavailable:
         return fallback_questions(resume, job_description, job_title, company), "templates"
+
+
+def _project_names(resume: ResumeContent) -> str:
+    return "; ".join(p.name for p in resume.projects if p.include and p.name)
+
+
+def grounded(
+    questions: list[Question], resume: ResumeContent, job_description: str, job_title: str | None, company: str | None
+) -> list[Question]:
+    """Small models sometimes invent projects. Keep a project question only if it names a real one; otherwise swap
+    in a templated question about an unused project or the candidate's experience."""
+    names = [p.name for p in resume.projects if p.include and p.name]
+    spares = [q for q in fallback_questions(resume, job_description, job_title, company) if q.kind != "role"]
+    used = set()
+    out = []
+    for q in questions:
+        text = f"{q.question} {q.focus}".lower()
+        named = [n for n in names if _project_mentioned(n, text)]
+        if q.kind == "project" and not named:
+            spare = next((x for x in spares if x.focus not in used and x.focus not in {o.focus for o in out}), None)
+            if spare is None:
+                continue
+            q = spare
+        used.update(named)
+        out.append(q)
+    return out or fallback_questions(resume, job_description, job_title, company)
 
 
 def references(answer: str, resume: ResumeContent) -> dict[str, list[str]]:
