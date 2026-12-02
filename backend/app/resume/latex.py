@@ -1,3 +1,4 @@
+# ruff: noqa: RUF001 (typographic dashes and quotes are the point here)
 """Fill the fixed LaTeX template with resume content and compile it to PDF.
 
 Every string is escaped before it reaches LaTeX, so content can never inject commands; `**bold**` is the only markup.

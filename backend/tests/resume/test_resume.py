@@ -1,3 +1,4 @@
+# ruff: noqa: RUF001 (typographic dashes and quotes are the point here)
 import shutil
 
 import pytest
