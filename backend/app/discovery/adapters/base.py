@@ -53,10 +53,23 @@ class SchemaChanged(AdapterError):
 
 
 class PortalBlocked(AdapterError):
-    """403/406/429-without-Retry-After/challenge page for the honest UA. Site is paused (health=blocked).
+    """403/406/challenge page for the honest UA. Site is paused (health=blocked).
     NEVER retried or worked around."""
 
     error_class = "blocked"
+
+
+class RateLimited(PortalBlocked):
+    """HTTP 429 we cannot wait out. Never retried now; the whole domain cools down and is tried again later
+    instead of pausing the site. `refused_locally` means no request was sent because of an earlier 429."""
+
+    error_class = "rate_limited"
+
+    def __init__(self, message: str, *, domain: str, retry_after: float | None = None, refused_locally: bool = False):
+        super().__init__(message)
+        self.domain = domain
+        self.retry_after = retry_after
+        self.refused_locally = refused_locally
 
 
 class RobotsDisallowed(AdapterError):

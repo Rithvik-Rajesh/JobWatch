@@ -4,9 +4,12 @@ Guarantees (see docs/phase3/02-scraping-architecture.md):
   * Always sends the honest `base.USER_AGENT`; a caller-supplied User-Agent is dropped.
   * robots.txt (RFC 9309 semantics) is checked before EVERY request; cached per host for at most 6 h.
       4xx -> allow everything; 5xx / network failure -> disallow (RobotsDisallowed).
-  * Per-host rate limit: >= `min_interval` seconds between requests, raised to the robots crawl-delay.
-  * Block detection (401/403/406, 429 without a usable Retry-After, HTML challenge pages) raises
-    PortalBlocked and is NEVER retried; no header is ever altered to get past a block.
+  * Rate limit per registrable domain (all tenants of a platform share it): >= `min_interval` seconds between
+    requests, raised to the robots crawl-delay or a gap set for a slow domain.
+  * Block detection (401/403/406, HTML challenge pages) raises PortalBlocked and is NEVER retried; no header is
+    ever altered to get past a block.
+  * 429 without a usable Retry-After (or still limited after the retries) raises RateLimited, and this client
+    sends nothing more to that domain.
   * Transient failures (timeouts, connection errors, 5xx) are retried (3 attempts, exponential backoff
     with jitter, Retry-After honoured when <= 120 s), then TransientError.
   * `request_count` counts every HTTP request actually sent (including robots.txt fetches and retries).
@@ -31,10 +34,12 @@ from app.discovery.adapters.base import (
     USER_AGENT,
     ConfigError,
     PortalBlocked,
+    RateLimited,
     RobotsDisallowed,
     SchemaChanged,
     TransientError,
 )
+from app.discovery.rate_limit import rate_group
 
 log = get_logger(__name__)
 
@@ -180,6 +185,8 @@ class PoliteClient:
         self._robots_locks: dict[str, asyncio.Lock] = {}
         self._robots: dict[str, _RobotsEntry] = {}
         self._schemes: dict[str, str] = {}
+        self._gaps: dict[str, float] = {}  # domain -> extra spacing for slow domains
+        self._limited: set[str] = set()  # domains that answered 429; left alone for this client's lifetime
 
     # lifecycle
     async def __aenter__(self) -> "PoliteClient":
@@ -190,6 +197,9 @@ class PoliteClient:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+    def set_domain_gap(self, domain: str, seconds: float) -> None:
+        self._gaps[domain] = seconds
 
     # ───────── public Fetcher API ─────────
 
@@ -258,10 +268,12 @@ class PoliteClient:
     def _rate_lock(self, key: str) -> asyncio.Lock:
         return self._rate_locks.setdefault(key, asyncio.Lock())
 
-    async def _throttle(self, key: str) -> None:
-        """One lock per host; spaces request START times by max(min_interval, crawl-delay)."""
-        entry = self._robots.get(key)
-        delay = max(self.min_interval, (entry.rules.crawl_delay or 0.0) if entry else 0.0)
+    async def _throttle(self, host: str) -> None:
+        """One lock per registrable domain; spaces request START times by max(min_interval, crawl-delay, gap)."""
+        entry = self._robots.get(host)
+        key = rate_group(host)
+        crawl_delay = (entry.rules.crawl_delay or 0.0) if entry else 0.0
+        delay = max(self.min_interval, crawl_delay, self._gaps.get(key, 0.0))
         async with self._rate_lock(key):
             last = self._last_request.get(key)
             if last is not None:
@@ -360,7 +372,15 @@ class PoliteClient:
         attempt = 0
         while attempt < MAX_ATTEMPTS:
             await self._check_robots(url)  # also re-checked for redirect targets and retries
-            await self._throttle(urlsplit(url).netloc.lower())
+            host = urlsplit(url).netloc.lower()
+            await self._throttle(host)
+            domain = rate_group(host)
+            if domain in self._limited:  # checked after the wait: another request may have just been limited
+                raise RateLimited(
+                    f"{domain} is cooling down after HTTP 429; not contacting {url}",
+                    domain=domain,
+                    refused_locally=True,
+                )
             kw: dict[str, Any] = {"headers": hdrs}
             if params is not None:
                 kw["params"] = params
@@ -390,12 +410,19 @@ class PoliteClient:
             if code == 429:
                 delay = parse_retry_after(resp.headers.get("retry-after"))
                 if delay is None or delay > MAX_RETRY_AFTER_S:
-                    raise PortalBlocked(f"HTTP 429 from {url} without a usable Retry-After; not retrying")
+                    self._limited.add(domain)
+                    raise RateLimited(
+                        f"HTTP 429 from {url} without a usable Retry-After; not retrying",
+                        domain=domain,
+                        retry_after=delay,
+                    )
                 last_error = f"HTTP 429 from {url} (Retry-After {delay:.0f}s)"
                 attempt += 1
                 if attempt < MAX_ATTEMPTS:
                     await self._backoff(attempt - 1, delay)
-                continue
+                    continue
+                self._limited.add(domain)
+                raise RateLimited(f"{last_error}; still limited after {MAX_ATTEMPTS} attempts", domain=domain)
             if code in (200, 503) and self._looks_like_challenge(resp):
                 raise PortalBlocked(f"Challenge / access-denied page from {url} (HTTP {code}); not retrying")
             if code >= 500:

@@ -7,11 +7,13 @@ from app.discovery.adapters.base import (
     USER_AGENT,
     ConfigError,
     PortalBlocked,
+    RateLimited,
     RobotsDisallowed,
     SchemaChanged,
     TransientError,
 )
 from app.discovery.http import PoliteClient, RobotsRules, parse_retry_after
+from app.discovery.rate_limit import rate_group
 
 HOST = "jobs.example.com"
 BASE = f"https://{HOST}"
@@ -357,3 +359,42 @@ def test_parse_retry_after():
     assert parse_retry_after(None) is None
     assert parse_retry_after("garbage") is None
     assert parse_retry_after("Wed, 21 Oct 2015 07:28:00 GMT") == 0
+
+
+# ───────────────────────────── shared domain limits ─────────────────────────────
+
+
+async def test_tenants_of_one_domain_share_the_gap():
+    site = Site()
+    client, ft = make(site)
+    client.set_domain_gap("platform.com", 3.0)
+    async with client:
+        await client.get_json("https://a.platform.com/api")
+        ft.sleeps.clear()
+        await client.get_json("https://b.platform.com/api")
+    assert sum(ft.sleeps) >= 3.0
+
+
+async def test_after_a_429_nothing_more_is_sent_to_the_domain():
+    site = Site(pages={"/api": httpx.Response(429)})
+    client, _ = make(site)
+    async with client:
+        with pytest.raises(RateLimited) as first:
+            await client.get_json("https://a.platform.com/api")
+        with pytest.raises(RateLimited) as second:
+            await client.get_json("https://b.platform.com/api")
+    assert site.hits("/api") == 1
+    assert first.value.domain == "platform.com" and not first.value.refused_locally and second.value.refused_locally
+
+
+@pytest.mark.parametrize(
+    "host, group",
+    [
+        ("acme.wd5.myworkdayjobs.com", "myworkdayjobs.com"),
+        ("careers.example.co.in", "example.co.in"),
+        ("example.com:8080", "example.com"),
+        ("127.0.0.1", "127.0.0.1"),
+    ],
+)
+def test_rate_group(host, group):
+    assert rate_group(host) == group

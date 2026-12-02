@@ -5,6 +5,7 @@ jobs" rules all apply. Sites classified not_reliable/manual, blocked, archived o
 """
 
 import asyncio
+from contextlib import AbstractAsyncContextManager, nullcontext
 from datetime import UTC, datetime
 from typing import Any
 
@@ -17,6 +18,8 @@ from app.core.db import SessionDep, get_sessionmaker
 from app.core.errors import Conflict, ValidationFailed
 from app.core.logging import get_logger
 from app.discovery.classifier import FresherClassifierSettings, JobClassifier, rule_classification
+from app.discovery.configs import validate_config
+from app.discovery.rate_limit import RateLimitSettings, rate_group
 from app.models import CareerSite, Company, Job
 from app.models.enums import Availability, HealthStatus, SupportClass
 from app.settings.registry import get_setting
@@ -69,7 +72,8 @@ def _record_progress(site: str, event: dict[str, Any]) -> None:
     elif stage == "stored":
         _state["stored_jobs"] += 1
         # Jobs whose India location could not be confirmed stay in the location-review queue, not the review window.
-        if event.get("job_id") and event.get("scope", "in_scope") == "in_scope":
+        listed = {job["job_id"] for job in _state["jobs"]}  # several postings can resolve to one job
+        if event.get("job_id") and event["job_id"] not in listed and event.get("scope", "in_scope") == "in_scope":
             _state["jobs"].append(
                 {
                     "job_id": event["job_id"],
@@ -88,6 +92,17 @@ def _record_progress(site: str, event: dict[str, Any]) -> None:
         item.pop("description", None)
         _state["activity"].append(item)
         _state["activity"] = _state["activity"][-40:]
+
+
+def _domain(site: CareerSite) -> str | None:
+    """The domain a site's requests count against; None when its config cannot be read (the run reports why)."""
+    from app.discovery.pipeline import data_host
+
+    try:
+        host = data_host(site.platform, validate_config(site.platform.value, site.config), site.careers_url)
+    except Exception:
+        return None
+    return rate_group(host) if host else None
 
 
 async def _eligible(company_ids: list[int] | None = None) -> list[dict[str, Any]]:
@@ -119,6 +134,7 @@ async def _eligible(company_ids: list[int] | None = None) -> list[dict[str, Any]
             "platform": site.platform.value,
             "last_success_at": site.last_success_at,
             "last_error": site.last_error,
+            "domain": _domain(site),
         }
         for site, cid, name in rows
         if adapter_available(site.platform, site.config)
@@ -130,10 +146,21 @@ async def _run(sites: list[dict[str, Any]]) -> None:
     from app.discovery.pipeline import run_site
 
     sem = asyncio.Semaphore(PARALLEL_SITES)
+    async with get_sessionmaker()() as s:
+        limits = await get_setting(s, RateLimitSettings)
+    queues: dict[str, asyncio.Lock] = {}
+
+    def queue(domain: str | None) -> AbstractAsyncContextManager[Any]:
+        """Sites on a slow domain take turns; everything else only waits for a free slot."""
+        if domain and limits.is_slow(domain):
+            return queues.setdefault(domain, asyncio.Lock())
+        return nullcontext()
+
     async with PoliteClient() as client:
 
         async def one(site: dict[str, Any]) -> None:
-            async with sem:
+            # The queue comes first, so sites waiting their turn do not occupy parallel slots.
+            async with queue(site.get("domain")), sem:
                 label = site["label"]
                 _state["pending"].remove(label)
                 _state["current"].append(label)

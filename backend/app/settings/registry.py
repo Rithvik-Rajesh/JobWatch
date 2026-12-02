@@ -12,6 +12,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.discovery.classifier import FresherClassifierSettings
+from app.discovery.rate_limit import SETTING_KEY as RATE_LIMITS_KEY
+from app.discovery.rate_limit import RateLimitSettings
 from app.models import AppSetting
 
 
@@ -105,6 +107,7 @@ SETTINGS_MODELS: dict[str, type[BaseModel]] = {
     "title_filters": TitleFilterSettings,
     "scheduler": SchedulerSettings,
     "fresher_classifier": FresherClassifierSettings,
+    RATE_LIMITS_KEY: RateLimitSettings,
 }
 
 

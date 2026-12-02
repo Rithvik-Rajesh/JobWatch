@@ -17,6 +17,7 @@ Anomaly checks run after detail fetching and BEFORE ingest: a quarantined run st
 import asyncio
 import inspect
 import json
+import random
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -41,15 +42,23 @@ from app.discovery.adapters.base import (
     IndiaQuery,
     ListedPosting,
     PortalBlocked,
+    RateLimited,
     RobotsDisallowed,
 )
-from app.discovery.classifier import FresherClassification, FresherClassifierSettings, JobClassifier, title_rejection
+from app.discovery.classifier import (
+    FresherClassification,
+    FresherClassifierSettings,
+    JobClassifier,
+    rule_classification,
+    title_rejection,
+)
 from app.discovery.configs import validate_config
 from app.discovery.contracts import LocationInput, PostingInput, RunSummary, ScopeDecision
 from app.discovery.india import evaluate_listing
 from app.discovery.ingest import ingest_service, mark_seen
 from app.discovery.normalize.html import html_to_text
 from app.discovery.normalize.location import country_for, country_name, parse_locations
+from app.discovery.rate_limit import RateLimitSettings, rate_group, update_rate_limits
 from app.discovery.title_filter import passes
 from app.models import CareerSite, Company, Job, Posting, ScrapeRun, Source
 from app.models.enums import (
@@ -93,6 +102,7 @@ class _Candidate:
     detail_ok: bool = False
     needs_detail: bool = False
     touch_only: bool = False  # unchanged open posting: only mark it seen
+    backfill: bool = False  # stored earlier without a description; fetching it now
     existing_id: int | None = None
     classification: FresherClassification | None = None
 
@@ -107,6 +117,8 @@ class _Outcome:
     error_message: str | None = None
     blocked: bool = False
     robots_status: str | None = None
+    limit: RateLimited | None = None  # a real 429 seen during this run
+    cooldown_until: datetime | None = None
     warnings: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -157,6 +169,8 @@ def _request_count(fetcher: Any) -> int:
 
 
 def _classify_error(exc: Exception) -> tuple[str, bool]:
+    if isinstance(exc, RateLimited):
+        return exc.error_class, False  # the domain cools down; the site is not paused
     if isinstance(exc, RobotsDisallowed) and any(
         m in str(exc) for m in ("unavailable", "fetch failed", "returned HTTP 5", "unreachable")
     ):
@@ -298,6 +312,7 @@ async def run_site(
         title_cfg = await get_setting(s, TitleFilterSettings)
         fresher_cfg = await get_setting(s, FresherClassifierSettings)
         sched = await get_setting(s, SchedulerSettings)
+        limits = await get_setting(s, RateLimitSettings)
         site = _SiteInfo(
             id=site_row.id,
             company_id=site_row.company_id,
@@ -333,6 +348,8 @@ async def run_site(
     cfg_after: dict[str, Any] | None = None
     listed_count = 0
     missing_fields = 0
+    domain: str | None = None
+    detail_cap = sched.max_details_per_run
 
     try:
         # -- phase B: validate config, adapter, robots, list -------------------------------------------------
@@ -349,7 +366,24 @@ async def run_site(
         version = getattr(adapter, "version", "unknown")
         cfg_before = cfg.model_dump(mode="json")
 
-        robots = await _refresh_robots(fetcher, data_host(site.platform, cfg, site.careers_url))
+        host = data_host(site.platform, cfg, site.careers_url)
+        domain = rate_group(host) if host else None
+        if domain:
+            until = limits.cooling_until(domain, now)
+            if until:
+                outcome.cooldown_until = until
+                raise RateLimited(
+                    f"Cooling down after HTTP 429 from {domain}; not contacting it until {until:%d %b %H:%M} UTC",
+                    domain=domain,
+                    refused_locally=True,
+                )
+            if limits.is_slow(domain):
+                detail_cap = min(detail_cap, limits.details_per_run)
+                set_gap = getattr(fetcher, "set_domain_gap", None)
+                if set_gap:
+                    set_gap(domain, limits.gap_seconds)
+
+        robots = await _refresh_robots(fetcher, host)
         outcome.robots_status = robots
         if robots == "disallowed":
             raise RobotsDisallowed("robots.txt disallows this portal for our User-Agent")
@@ -403,21 +437,24 @@ async def run_site(
         for c in keep:
             row = existing.get(c.posting.external_id)
             c.existing_id = row.id if row else None
-            # Career-site jobs are immutable inbox entries: fetch and classify only unseen listings.
-            # Existing rows are merely touched below, preventing repeated JD downloads and versions.
-            c.needs_detail = row is None
+            # Stored postings are immutable inbox entries. The one exception: a description we never managed to
+            # download (cap, rate limit or error) is filled in by a later run.
+            title_only = not c.posting.has_full_detail and title_rejection(c.posting.title, fresher_cfg) is not None
+            c.backfill = row is not None and row.detail_fetched_at is None and not title_only
+            c.needs_detail = row is None or c.backfill
+            c.touch_only = row is not None
         deferred = skipped_senior = 0
-        for c in keep:
-            c.touch_only = c.existing_id is not None and not c.needs_detail
-            if not c.needs_detail:
-                continue
+        new = [c for c in keep if c.existing_id is None]
+        missing = [c for c in keep if c.backfill]
+        random.shuffle(missing)  # so a few descriptions that always fail cannot starve the rest
+        for c in [*new, *missing]:
             if not c.posting.has_full_detail and title_rejection(c.posting.title, fresher_cfg):
                 # The title alone already makes this "not fresher"; skip the JD request (and any model call).
                 skipped_senior += 1
                 continue
             _emit(progress, "fetching_jd", external_id=c.posting.external_id, title=c.posting.title)
-            if not c.posting.has_full_detail and summary.details_fetched >= sched.max_details_per_run:
-                # Store the listing even when the politeness cap prevents a JD request.
+            if not c.posting.has_full_detail and (outcome.limit or summary.details_fetched >= detail_cap):
+                # Store the listing even when no JD request can be made now.
                 deferred += 1
                 continue
             try:
@@ -425,6 +462,10 @@ async def run_site(
                 c.detail_ok = True
                 if not c.posting.has_full_detail:
                     summary.details_fetched += 1
+            except RateLimited as e:
+                outcome.limit = e  # keep what was listed; the rest of the descriptions come after the cooldown
+                deferred += 1
+                continue
             except (PortalBlocked, RobotsDisallowed):
                 raise
             except Exception as e:
@@ -432,7 +473,11 @@ async def run_site(
                     {"code": "detail_failed", "external_id": c.posting.external_id, "detail": str(e)[:200]}
                 )
             if c.detail is not None:  # re-evaluate scope with detail evidence
-                c.decision = evaluate_listing(c.posting, c.detail, loc_cfg)
+                decision = evaluate_listing(c.posting, c.detail, loc_cfg)
+                if c.backfill and decision.scope == ScopeMatch.out_of_scope:
+                    continue  # leave the stored job as it is rather than counting it as gone
+                c.decision = decision
+                c.touch_only = False
 
         classifier = JobClassifier(classifier_settings=fresher_cfg)
         for c in keep:
@@ -455,7 +500,7 @@ async def run_site(
                 )
 
         if deferred:
-            outcome.warnings.append({"code": "details_deferred", "count": deferred, "cap": sched.max_details_per_run})
+            outcome.warnings.append({"code": "details_deferred", "count": deferred, "cap": detail_cap})
         if skipped_senior:
             outcome.warnings.append({"code": "details_skipped_title_rejection", "count": skipped_senior})
         for c in candidates:
@@ -475,6 +520,10 @@ async def run_site(
             outcome.status = RunStatus.quarantined
             outcome.error_class = "anomaly"
             outcome.error_message = f"Quarantined: {verdict.reason}"
+        elif outcome.limit:
+            outcome.status = RunStatus.partial
+            outcome.error_class = outcome.limit.error_class
+            outcome.error_message = str(outcome.limit)[:500]
         elif not outcome.complete:
             outcome.status = RunStatus.partial
             outcome.error_class = "incomplete"
@@ -484,12 +533,14 @@ async def run_site(
         eligible = [c for c in candidates if c.decision.scope != ScopeMatch.out_of_scope and not c.filtered]
         seen_ids = {c.posting.external_id for c in eligible}
         if outcome.status != RunStatus.quarantined:
-            await _ingest_all(sf, site, eligible, summary, ingest_errors, run_id, now, progress)
+            await _ingest_all(sf, site, eligible, summary, ingest_errors, run_id, now, fresher_cfg, progress)
         outcome.warnings.extend(ingest_errors)
     except (PortalBlocked, RobotsDisallowed, AdapterError) as e:
         outcome.status = RunStatus.failed
         outcome.error_class, outcome.blocked = _classify_error(e)
         outcome.error_message = str(e)[:500]
+        if isinstance(e, RateLimited):
+            outcome.limit = e
         if isinstance(e, RobotsDisallowed):
             outcome.robots_status = "disallowed"
     except Exception as e:
@@ -497,6 +548,24 @@ async def run_site(
         outcome.status = RunStatus.failed
         outcome.error_class = "internal"
         outcome.error_message = f"{type(e).__name__}: {e}"[:500]
+
+    # -- rate limits: start a cooldown after a real 429, forget the strikes after a clean run --------------
+    if domain:
+        hit = outcome.limit if outcome.limit and not outcome.limit.refused_locally else None
+        recovered = not outcome.limit and not outcome.error_class and not dry_run and domain in limits.domains
+        if hit or recovered:
+            async with sf() as s:
+                limits = await update_rate_limits(
+                    s,
+                    lambda state: (
+                        state.record_limit(hit.domain, now, hit.retry_after)
+                        if hit
+                        else state.record_success(domain, now)
+                    ),
+                )
+                await (s.flush() if dry_run else s.commit())  # a dry run borrows the caller's transaction
+            if hit:
+                outcome.cooldown_until = limits.cooling_until(hit.domain, now)
 
     if dry_run:
         summary.status = RunStatus.failed.value if outcome.error_class else RunStatus.succeeded.value
@@ -589,6 +658,8 @@ async def _dry_run_diagnostics(
                 scope_after_detail=after.scope.value,
                 reason_after_detail=after.reason,
             )
+        except RateLimited:
+            raise  # the run records the cooldown
         except (PortalBlocked, RobotsDisallowed) as e:
             probe.update(ok=False, error_class=type(e).__name__, error=str(e)[:300])
         except Exception as e:  # report, never fail the dry run on the probe
@@ -634,6 +705,21 @@ async def _existing_postings(session: AsyncSession, company_id: int, external_id
     return out
 
 
+async def _classify_backfilled(
+    s: AsyncSession, job_id: int, c: _Candidate, rules: FresherClassifierSettings, now: datetime
+) -> None:
+    """Re-run the rules now that there is a description: fill a missing verdict, or overrule "fresher" when the
+    description turns out to ask for experience."""
+    job = await s.get(Job, job_id)
+    assert job is not None and c.detail is not None
+    description = c.detail.description_text or html_to_text(c.detail.description_html)
+    result = rule_classification(job.title, description, rules, job.experience_min_years)
+    if result is None or not (job.is_fresher_role is None or result.provider == "rules:experience"):
+        return
+    job.is_fresher_role, job.fresher_reason = result.is_fresher, result.reason
+    job.classified_by, job.classified_at = result.provider, now
+
+
 async def _ingest_all(
     sf: SessionFactory,
     site: _SiteInfo,
@@ -642,6 +728,7 @@ async def _ingest_all(
     errors: list[dict[str, Any]],
     run_id: int | None,
     now: datetime,
+    fresher_cfg: FresherClassifierSettings,
     progress: ProgressCallback | None = None,
 ) -> None:
     for i in range(0, len(store), INGEST_BATCH):
@@ -664,6 +751,8 @@ async def _ingest_all(
                                 job.fresher_reason = c.classification.reason
                                 job.classified_by = c.classification.provider
                                 job.classified_at = now
+                        if c.backfill and c.detail is not None:
+                            await _classify_backfilled(s, outcome.job_id, c, fresher_cfg, now)
                         if c.detail_ok:
                             posting = await s.get(Posting, outcome.posting_id)
                             assert posting is not None
@@ -766,6 +855,9 @@ async def _finalize(
         history = await anomaly.compute_baseline(s, site.id)
         if history is not None:
             row.baseline_jobs_count = history
+    elif outcome.error_class == "rate_limited":
+        # Not the site's fault: no failure count and no pause, just wait out the cooldown.
+        row.health, row.last_error = HealthStatus.degraded, outcome.error_message
     else:
         row.consecutive_failures += 1
         row.last_error = outcome.error_message
@@ -778,7 +870,7 @@ async def _finalize(
         row.next_check_at = None
         row.paused_reason = outcome.error_message or outcome.error_class
     elif row.monitoring_enabled:
-        row.next_check_at = now + timedelta(minutes=site.interval_min)
+        row.next_check_at = max(now + timedelta(minutes=site.interval_min), outcome.cooldown_until or now)
     row.open_jobs_count = (
         await s.scalar(
             select(func.count(func.distinct(Posting.job_id))).where(

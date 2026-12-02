@@ -92,6 +92,15 @@ More company-specific scrapers live in `backend/app/discovery/adapters/`:
 
 TalentBrew and SmartRecruiters companies are configured in the `SITES` / `COMPANIES` maps of their modules.
 
+### Rate limits
+
+Limits are handled per domain, so every company on a shared platform (for example `*.myworkdayjobs.com`) counts
+together. A domain that is listed in the `rate_limits` setting, or has ever answered HTTP 429, is treated as slow:
+its sites run one at a time with a shared gap between requests (3 s) and download at most 50 descriptions per run.
+Descriptions that are still missing are downloaded on later runs. A 429 starts a cooldown (6 h, doubling to 24 h)
+during which nothing is sent to that domain; sites are not paused. Other refusals (401, 403, 406, challenge pages)
+still pause the site until you resume it.
+
 Every source keeps only engineering titles before anything is stored or downloaded (setting
 `title_filters.engineering_only`, on by default). It uses the same rules as the inbox "Engineering only" toggle
 (`app/discovery/engineering.py`), so sales, consulting, account and other non-engineering roles are dropped.

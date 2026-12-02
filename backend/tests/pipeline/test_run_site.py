@@ -5,11 +5,12 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select
 
-from app.discovery.adapters.base import PortalBlocked, RobotsDisallowed, TransientError
+from app.discovery.adapters.base import PortalBlocked, RateLimited, RobotsDisallowed, TransientError
 from app.discovery.pipeline import run_site
+from app.discovery.rate_limit import RateLimitSettings
 from app.models import CareerSite, Company, Job, JobVersion, Posting, ScrapeRun
 from app.models.enums import Availability, HealthStatus, RunStatus, ScopeMatch
-from app.settings.registry import put_setting
+from app.settings.registry import get_setting, put_setting
 from tests.discovery_support import FixtureFetcher
 from tests.factories import make_company
 from tests.pipeline.fakes import T0, listing, lp, make_site
@@ -174,8 +175,9 @@ async def test_detail_failure_still_stores_new_job_without_retrying_existing(env
     env.adapter.detail_error = None
     env.adapter.detail_calls.clear()
     await env.run(at=T0 + 2 * H)
-    assert env.adapter.detail_calls == []  # both listings now exist, so neither is checked again
-    assert "B" in await postings(session, env.site)
+    assert env.adapter.detail_calls == ["B"]  # only the description that failed is tried again
+    await reload(session, *(await postings(session, env.site)).values())
+    assert (await postings(session, env.site))["B"].detail_fetched_at == T0 + 2 * H
 
 
 async def test_idempotent_rerun(env, session):
@@ -375,9 +377,20 @@ async def test_detail_requests_are_capped_per_run_and_resumed_next_run(env, sess
 
     env.adapter.detail_calls.clear()
     s2 = await env.run(listing(*posts), at=T0 + H)
-    assert s2.details_fetched == 0 and s2.postings_new == 0
+    assert s2.details_fetched == 2 and s2.postings_new == 0
+    s3 = await env.run(listing(*posts), at=T0 + 2 * H)
+    assert s3.details_fetched == 1
+    stored = await postings(session, env.site)
+    await reload(session, *stored.values())
+    assert len(stored) == 5 and all(p.detail_fetched_at is not None for p in stored.values())
+    for p in stored.values():  # the fake description asks for 3+ years, so the rules now apply
+        job = await session.get(Job, p.job_id)
+        await session.refresh(job)
+        assert job.is_fresher_role is False and job.classified_by == "rules:experience"
+
+    env.adapter.detail_calls.clear()
+    await env.run(listing(*posts), at=T0 + 3 * H)
     assert env.adapter.detail_calls == []
-    assert len(await postings(session, env.site)) == 5
 
 
 async def test_progress_reports_only_new_job_classification(env):
@@ -424,3 +437,53 @@ async def test_dry_run_is_read_only_everywhere_and_reports_diagnostics(env, sess
     assert d["detail_probe"]["attempted"] and d["detail_probe"]["ok"] and d["detail_probe"]["external_id"] == "A"
     assert set(d["field_completeness_pct"]) >= {"location", "posted_at", "requisition_id", "structured_country"}
     assert env.adapter.detail_calls == ["A"]
+
+
+# ------------------------------------------------------------------------------------------ rate limits
+def limited(**kw):
+    return RateLimited("HTTP 429", domain="example.com", **kw)
+
+
+async def test_rate_limit_cools_the_domain_down_instead_of_pausing(env, session):
+    s = await env.run(limited())
+    assert (s.status, s.error_class) == ("failed", "rate_limited")
+    assert env.site.health == HealthStatus.degraded and env.site.monitoring_enabled
+    assert env.site.paused_reason is None and env.site.consecutive_failures == 0
+    assert env.site.next_check_at == T0 + 6 * H
+
+    env.adapter.list_calls.clear()
+    s = await env.run(listing(lp("A")), at=T0 + H)  # still cooling: nothing is requested
+    assert s.error_class == "rate_limited" and "Cooling down" in s.error_message and env.adapter.list_calls == []
+
+    await env.run(limited(), at=T0 + 7 * H)  # limited again: the wait doubles
+    state = (await get_setting(session, RateLimitSettings)).domains["example.com"]
+    assert state.strikes == 2 and state.cooldown_until == T0 + 19 * H
+
+    s = await env.run(listing(lp("A")), at=T0 + 20 * H)
+    assert s.status == "succeeded"
+    limits = await get_setting(session, RateLimitSettings)
+    assert limits.domains["example.com"].strikes == 0 and limits.is_slow("example.com")
+
+
+async def test_rate_limit_during_descriptions_keeps_the_listings(env, session):
+    env.adapter.detail_error = limited()
+    s = await env.run(listing(lp("A", "Engineer"), lp("B", "Developer")))
+    assert (s.status, s.error_class, s.postings_new) == ("partial", "rate_limited", 2)
+    assert len(env.adapter.detail_calls) == 1  # no more requests after the 429
+
+    env.adapter.detail_error = None
+    env.adapter.detail_calls.clear()
+    s = await env.run(listing(lp("A", "Engineer"), lp("B", "Developer")), at=T0 + 7 * H)
+    assert s.status == "succeeded" and sorted(env.adapter.detail_calls) == ["A", "B"]
+
+
+async def test_slow_domain_downloads_fewer_descriptions(env, session):
+    await put_setting(session, "rate_limits", {"slow_domains": ["example.com"], "details_per_run": 1})
+    gaps = {}
+
+    class Gapped(FixtureFetcher):
+        def set_domain_gap(self, domain, seconds):
+            gaps[domain] = seconds
+
+    s = await env.run(listing(lp("A", "Engineer"), lp("B", "Developer")), fetcher=Gapped())
+    assert s.details_fetched == 1 and gaps == {"example.com": 3.0}

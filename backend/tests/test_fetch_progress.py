@@ -27,3 +27,10 @@ def test_review_window_lists_only_jobs_confirmed_in_india():
     fetch_all._record_progress("Acme", {"stage": "stored", "job_id": 1, "title": "A", "scope": "in_scope"})
     fetch_all._record_progress("Acme", {"stage": "stored", "job_id": 2, "title": "B", "scope": "unknown"})
     assert [job["job_id"] for job in fetch_all._state["jobs"]] == [1]
+
+
+def test_review_window_lists_each_job_once():
+    fetch_all._state = fetch_all._fresh_state()
+    for _ in range(2):
+        fetch_all._record_progress("Acme", {"stage": "stored", "job_id": 1, "title": "A", "scope": "in_scope"})
+    assert [job["job_id"] for job in fetch_all._state["jobs"]] == [1]
