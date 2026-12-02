@@ -1,10 +1,10 @@
-import { LogOut, Moon, Sun } from "lucide-react";
+import { LogOut, Moon, Sparkles, Sun } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/lib/router";
 
 interface Props {
-  page: "jobs" | "resume" | "ats" | "settings";
+  page: "jobs" | "resume" | "ats" | "nova" | "settings";
   theme: string;
   onToggleTheme: () => void;
   onLogout: () => void;
@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function AppHeader({ page, theme, onToggleTheme, onLogout, children }: Props) {
-  const link = (href: string, label: string, active: boolean) => (
+  const link = (href: string, label: React.ReactNode, active: boolean) => (
     <Button asChild variant={active ? "secondary" : "ghost"} size="sm">
       <Link href={href} aria-current={active ? "page" : undefined}>{label}</Link>
     </Button>
@@ -25,6 +25,7 @@ export function AppHeader({ page, theme, onToggleTheme, onLogout, children }: Pr
           {link("/", "Jobs", page === "jobs")}
           {link("/resume", "Resume", page === "resume")}
           {link("/ats", "ATS match", page === "ats")}
+          {link("/nova", <><Sparkles className="text-brand" />Nova</>, page === "nova")}
           {link("/settings", "Settings", page === "settings")}
         </nav>
         <div className="flex-1" />

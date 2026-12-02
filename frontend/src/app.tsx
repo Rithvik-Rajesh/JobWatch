@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AtsPage } from "@/features/ats/ats-page";
 import { LoginPage } from "@/features/auth/login-page";
+import { NovaPage } from "@/features/nova/nova-page";
 import { JobsPage } from "@/features/jobs/jobs-page";
 import { ResumePage } from "@/features/resume/resume-page";
 import { SettingsPage } from "@/features/settings/settings-page";
@@ -41,5 +42,6 @@ export function App() {
   if (path === "/settings") return <SettingsPage {...shell} />;
   if (path === "/resume") return <ResumePage {...shell} />;
   if (path === "/ats") return <AtsPage {...shell} />;
+  if (path === "/nova") return <NovaPage {...shell} />;
   return <JobsPage {...shell} />;
 }
