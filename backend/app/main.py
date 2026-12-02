@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.applications.router import router as applications_router
+from app.ats.router import router as ats_router
 from app.companies.router import router as companies_router
 from app.core import auth
 from app.core.config import get_settings
@@ -36,6 +37,7 @@ def install_ui(app: FastAPI, dist: Path = UI_DIST) -> None:
     @app.get("/", include_in_schema=False)
     @app.get("/settings", include_in_schema=False)
     @app.get("/resume", include_in_schema=False)
+    @app.get("/ats", include_in_schema=False)
     async def index() -> Response:
         page = dist / "index.html"
         if not page.is_file():
@@ -79,6 +81,7 @@ def create_app() -> FastAPI:
         sources_router,
         dashboard_router,
         resume_router,
+        ats_router,
         health_router,
     ):
         api.include_router(r)
