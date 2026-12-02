@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 import httpx
+import pytest
 
 from app.core.config import Settings
 from app.discovery.classifier import FresherClassifierSettings, JobClassifier, rule_classification
@@ -33,7 +36,7 @@ async def test_gemini_classification_and_key_header():
 
     cfg = settings(llm_provider="gemini", gemini_api_key="secret", gemini_model="gemini-test")
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        result = await JobClassifier(cfg, client).classify("Engineer", "Requires 3 years")
+        result = await JobClassifier(cfg, client).classify("Engineer", "Requires some background")
 
     assert result.is_fresher is False
     assert result.provider == "gemini:gemini-test"
@@ -77,4 +80,45 @@ def test_custom_words_replace_defaults():
     rules = FresherClassifierSettings(rejection_words=["wizard"], acceptance_words=["starter role"])
     assert rule_classification("Python Wizard", None, rules).is_fresher is False
     assert rule_classification("Engineering Manager", None, rules) is None
-    assert rule_classification("Engineer", "This is a starter role", rules).is_fresher is True
+    assert rule_classification("Starter Role Engineer", None, rules).is_fresher is True
+
+
+@pytest.mark.parametrize(
+    "title, description",
+    [
+        ("Software Development Engineer II", "4+ years of non-internship professional software development experience"),
+        ("Graduate Engineer", "Minimum of 2 years of experience."),
+        ("Software Engineer", "Freshers can apply. 3+ years of experience required."),
+    ],
+)
+def test_two_or_more_years_is_never_fresher(title, description):
+    result = rule_classification(title, description)
+    assert result is not None and result.is_fresher is False
+    assert result.provider == "rules:experience"
+
+
+def test_stored_experience_wins_over_wording():
+    result = rule_classification("Software Engineer Intern", None, min_years=Decimal("3.0"))
+    assert result is not None and result.is_fresher is False
+    assert result.reason == "Requires 3+ years of experience"
+    assert rule_classification("Software Engineer Intern", None, min_years=Decimal("1.0")).is_fresher is True
+
+
+async def test_model_is_not_asked_about_experienced_roles():
+    async def handler(_: httpx.Request) -> httpx.Response:
+        raise AssertionError("the model must not be called")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await JobClassifier(settings(), client).classify_with_model("Engineer", "5+ years of experience")
+
+    assert result.is_fresher is False
+
+
+@pytest.mark.parametrize("word", ["internship", "intern", "graduate", "trainee"])
+def test_loose_words_count_only_in_titles(word):
+    assert rule_classification("Software Engineer", f"Mentor a {word}. A {word} degree helps.") is None
+    assert rule_classification(f"Software {word}", None).is_fresher is True
+
+
+def test_clear_phrase_in_description():
+    assert rule_classification("Software Engineer", "This opening is for new grads.").is_fresher is True

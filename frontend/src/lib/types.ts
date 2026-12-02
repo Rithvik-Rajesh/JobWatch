@@ -84,6 +84,7 @@ export interface FetchState {
 export interface ClassifierConfig {
   rejection_words: string[];
   acceptance_words: string[];
+  description_phrases: string[];
   prompt: string;
   [key: string]: unknown;
 }

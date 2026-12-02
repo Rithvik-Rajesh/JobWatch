@@ -36,9 +36,11 @@ export function RulesEditor({ run }: { run: FetchRun }) {
   return (
     <Disclosure title="Rules and model prompt">
       <div className="grid gap-4">
-        <div className="grid gap-4 md:grid-cols-2">
+        <p className="text-xs text-muted-foreground">Jobs asking for 2 or more years of experience are always marked not fresher.</p>
+        <div className="grid gap-4 md:grid-cols-3">
           <WordList label="Rejection words (title)" placeholder="Add a word and press Enter" words={config.rejection_words} onChange={(words) => run.editConfig({ ...config, rejection_words: words })} />
-          <WordList label="Acceptance words (title or description)" placeholder="Add a word and press Enter" words={config.acceptance_words} onChange={(words) => run.editConfig({ ...config, acceptance_words: words })} />
+          <WordList label="Acceptance words (title)" placeholder="Add a word and press Enter" words={config.acceptance_words} onChange={(words) => run.editConfig({ ...config, acceptance_words: words })} />
+          <WordList label="Acceptance phrases (description)" placeholder="Add a phrase and press Enter" words={config.description_phrases} onChange={(words) => run.editConfig({ ...config, description_phrases: words })} />
         </div>
         <label className="grid gap-2 text-xs text-muted-foreground">
           Model prompt, used only for jobs left unmarked by the rules

@@ -245,7 +245,7 @@ async def run_preliminary(user: CurrentUser, session: SessionDep) -> dict[str, A
         job = jobs.get(item["job_id"])
         if job is None:
             continue
-        result = rule_classification(job.title, job.description_text, rules)
+        result = rule_classification(job.title, job.description_text, rules, job.experience_min_years)
         item["llm"] = None
         item["llm_status"] = "pending"
         if result is None:
@@ -286,7 +286,7 @@ async def _run_llm(job_ids: list[int]) -> None:
                     continue
                 item["llm_status"] = "running"
                 _record_progress(item["company"], {"stage": "llm_classifying", "job_id": job_id, "title": job.title})
-                result = await classifier.classify_with_model(job.title, job.description_text)
+                result = await classifier.classify_with_model(job.title, job.description_text, job.experience_min_years)
                 job.is_fresher_role = result.is_fresher
                 job.fresher_reason = result.reason
                 job.classified_by = result.provider

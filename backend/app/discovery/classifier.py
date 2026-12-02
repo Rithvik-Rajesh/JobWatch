@@ -8,12 +8,17 @@ makes providers replaceable.
 import json
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Literal
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import Settings, get_settings
+from app.discovery.normalize.experience import parse_experience
+
+# A job asking for this much experience is never fresher, whatever its wording or the model says.
+EXPERIENCED_MIN_YEARS = 2
 
 
 class _ModelAnswer(BaseModel):
@@ -49,9 +54,18 @@ class FresherClassifierSettings(BaseModel):
             "0-1 years", "0 to 1 years", "campus hiring",
         ]
     )
+    # Single words such as "intern" or "graduate" are too loose for a whole JD ("non-internship experience",
+    # "graduate degree"), so descriptions only count these unambiguous phrases.
+    description_phrases: list[str] = Field(
+        default_factory=lambda: [
+            "freshers can apply", "freshers may apply", "freshers are welcome", "freshers welcome",
+            "new grad", "new grads", "new graduate", "new graduates", "no experience required",
+            "no prior experience required", "0-1 years", "0 to 1 years",
+        ]
+    )
     prompt: str = Field(default=SYSTEM_PROMPT, min_length=20, max_length=10_000)
 
-    @field_validator("rejection_words", "acceptance_words")
+    @field_validator("rejection_words", "acceptance_words", "description_phrases")
     @classmethod
     def _clean_words(cls, values: list[str]) -> list[str]:
         return list(dict.fromkeys(word.strip().lower() for word in values if word.strip()))
@@ -71,18 +85,37 @@ def title_rejection(title: str, rules: FresherClassifierSettings | None = None) 
     return _find_phrase(title, (rules or FresherClassifierSettings()).rejection_words)
 
 
+def experience_rejection(description: str | None, min_years: Decimal | None = None) -> FresherClassification | None:
+    """A "not fresher" verdict when the job asks for too much experience.
+
+    `min_years` is the figure already stored on the job (the one the inbox shows); without it the JD is parsed.
+    """
+    if min_years is None:
+        parsed = parse_experience(description)
+        min_years = parsed.min_years if parsed else None
+    if min_years is None or min_years < EXPERIENCED_MIN_YEARS:
+        return None
+    return FresherClassification(False, f"Requires {min_years.normalize():f}+ years of experience", "rules:experience")
+
+
 def rule_classification(
-    title: str, description: str | None, rules: FresherClassifierSettings | None = None
+    title: str,
+    description: str | None,
+    rules: FresherClassifierSettings | None = None,
+    min_years: Decimal | None = None,
 ) -> FresherClassification | None:
     """Return an obvious verdict, or None when the model must decide."""
     rules = rules or FresherClassifierSettings()
+    experienced = experience_rejection(description, min_years)
+    if experienced:
+        return experienced
     senior = title_rejection(title, rules)
     if senior:
         return FresherClassification(False, f"Rejection wording in title: {senior}", "rules:title-rejection")
     fresher = _find_phrase(title, rules.acceptance_words)
     if fresher:
         return FresherClassification(True, f"Acceptance wording in title: {fresher}", "rules:title-acceptance")
-    direct = _find_phrase(description or "", rules.acceptance_words)
+    direct = _find_phrase(description or "", rules.description_phrases)
     if direct:
         return FresherClassification(True, f"Acceptance wording in JD: {direct}", "rules:jd-acceptance")
     return None
@@ -121,13 +154,20 @@ class JobClassifier:
             return "gemini" if self.settings.gemini_api_key.get_secret_value() else "ollama"
         return configured
 
-    async def classify(self, title: str, description: str | None) -> FresherClassification:
-        ruled = rule_classification(title, description, self.classifier_settings)
+    async def classify(
+        self, title: str, description: str | None, min_years: Decimal | None = None
+    ) -> FresherClassification:
+        ruled = rule_classification(title, description, self.classifier_settings, min_years)
         if ruled is not None:
             return ruled
-        return await self.classify_with_model(title, description)
+        return await self.classify_with_model(title, description, min_years)
 
-    async def classify_with_model(self, title: str, description: str | None) -> FresherClassification:
+    async def classify_with_model(
+        self, title: str, description: str | None, min_years: Decimal | None = None
+    ) -> FresherClassification:
+        experienced = experience_rejection(description, min_years)
+        if experienced:
+            return experienced
         provider = self.provider
         if provider == "disabled" or self.settings.env == "test":
             return FresherClassification(None, "LLM classification is disabled", "disabled")
