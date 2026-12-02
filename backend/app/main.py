@@ -17,6 +17,7 @@ from app.core.logging import configure_logging
 from app.dashboard.router import router as dashboard_router
 from app.health.router import probe_router
 from app.health.router import router as health_router
+from app.interview.router import router as interview_router
 from app.jobs.router import router as jobs_router
 from app.reminders.router import router as reminders_router
 from app.resume.router import router as resume_router
@@ -38,6 +39,7 @@ def install_ui(app: FastAPI, dist: Path = UI_DIST) -> None:
     @app.get("/settings", include_in_schema=False)
     @app.get("/resume", include_in_schema=False)
     @app.get("/ats", include_in_schema=False)
+    @app.get("/nova", include_in_schema=False)
     async def index() -> Response:
         page = dist / "index.html"
         if not page.is_file():
@@ -82,6 +84,7 @@ def create_app() -> FastAPI:
         dashboard_router,
         resume_router,
         ats_router,
+        interview_router,
         health_router,
     ):
         api.include_router(r)
