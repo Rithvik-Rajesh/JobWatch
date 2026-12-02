@@ -184,6 +184,22 @@ class ResumeVersion(IdMixin, Base):
     updated_at: Mapped[datetime | None]
 
 
+class InterviewSession(IdMixin, Base):
+    """A mock interview with Nova: questions from a job and a resume, and each scored answer."""
+
+    __tablename__ = "interview_sessions"
+
+    title: Mapped[str] = mapped_column(Text)
+    resume_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("resume_versions.id", ondelete="SET NULL"))
+    job_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("jobs.id", ondelete="SET NULL"))
+    context: Mapped[dict[str, Any]] = mapped_column(JSONB)  # resume and job text the questions were built from
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    turns: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    provider: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
+    updated_at: Mapped[datetime | None]
+
+
 class Tag(IdMixin, Base):
     __tablename__ = "tags"
 
