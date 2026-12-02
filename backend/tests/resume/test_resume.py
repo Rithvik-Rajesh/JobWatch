@@ -5,7 +5,7 @@ import pytest
 
 from app.resume import service, storage
 from app.resume.latex import compile_pdf, render_tex, rich
-from app.resume.schemas import Experience, Link, Project, ResumeContent
+from app.resume.schemas import Experience, Link, Project, ResumeContent, SectionSetting
 
 API = "/api/v1"
 
@@ -38,6 +38,23 @@ def test_template_prints_only_included_items():
     assert r"\href{mailto:asha@example.com}{asha@example.com}" in tex and "+91 90000 00000" in tex
     assert r"Acme \& Co" in tex and r"3$\star$" in tex
     assert tex.count(r"\item Built") == 1  # empty bullets are dropped
+
+
+def test_sections_follow_the_chosen_order_and_can_be_hidden():
+    sections = [SectionSetting(key="projects"), SectionSetting(key="summary", visible=False)]
+    c = content(sections=sections)
+    assert [s.key for s in c.sections][:3] == ["projects", "summary", "education"]  # missing ones are appended
+    tex = render_tex(c)
+    assert r"\section{Projects}" in tex and r"\section{Summary}" not in tex
+    assert tex.index(r"\section{Projects}") < tex.index(r"\section{Experience}")
+
+
+def test_old_content_without_sections_gets_the_default_order():
+    c = ResumeContent.model_validate(
+        {"name": "A", "sections": [{"key": "skills"}, {"key": "skills", "visible": False}]}
+    )
+    assert [s.key for s in c.sections] == ["skills", "summary", "education", "experience", "projects", "awards"]
+    assert c.sections[0].visible
 
 
 def test_empty_sections_are_left_out():

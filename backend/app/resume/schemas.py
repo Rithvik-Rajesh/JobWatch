@@ -4,9 +4,10 @@ Text fields accept **double asterisks** for bold, which is how keywords are emph
 """
 
 from datetime import datetime
+from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def _id() -> str:
@@ -46,6 +47,7 @@ class Experience(BaseModel):
 
 class Project(BaseModel):
     id: str = Field(default_factory=_id)
+    source_id: str | None = None  # in a resume: the library project this copy was made from
     name: str = ""
     tech: str = ""
     bullets: list[str] = Field(default_factory=list)
@@ -61,6 +63,15 @@ class SectionTitles(BaseModel):
     awards: str = "Leadership & Awards"
 
 
+SectionKey = Literal["summary", "education", "skills", "experience", "projects", "awards"]
+SECTION_ORDER: tuple[SectionKey, ...] = ("summary", "education", "skills", "experience", "projects", "awards")
+
+
+class SectionSetting(BaseModel):
+    key: SectionKey
+    visible: bool = True
+
+
 class ResumeContent(BaseModel):
     name: str = ""
     links: list[Link] = Field(default_factory=list)
@@ -71,6 +82,16 @@ class ResumeContent(BaseModel):
     experience: list[Experience] = Field(default_factory=list)
     projects: list[Project] = Field(default_factory=list)  # the whole library; `include` picks what is printed
     awards: list[str] = Field(default_factory=list)
+    sections: list[SectionSetting] = Field(default_factory=lambda: [SectionSetting(key=k) for k in SECTION_ORDER])
+
+    @field_validator("sections")
+    @classmethod
+    def _every_section_once(cls, value: list[SectionSetting]) -> list[SectionSetting]:
+        """Keep the given order, drop repeats, and append any section that is missing (shown)."""
+        seen: dict[str, SectionSetting] = {}
+        for section in value:
+            seen.setdefault(section.key, section)
+        return [*seen.values(), *(SectionSetting(key=k) for k in SECTION_ORDER if k not in seen)]
 
 
 class ResumeIn(BaseModel):

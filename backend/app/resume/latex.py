@@ -131,52 +131,77 @@ def render_tex(c: ResumeContent) -> str:
         out.append(r"  \small " + r" \,$|$\, ".join(links))
     out += [r"\end{center}", r"\vspace{-4pt}", ""]
 
-    t = c.titles
-    if c.summary.strip():
-        out += [rf"\section{{{rich(t.summary)}}}", rf"{{\small {rich(c.summary)}}}", ""]
-
-    education = [e for e in c.education if e.include]
-    if education:
-        out += [rf"\section{{{rich(t.education)}}}", r"\begin{entries}"]
-        out += [
-            rf"  \item \entry{{{rich(e.school)}}}{{{rich(e.location)}}}{{{rich(e.degree)}}}{{{rich(e.dates)}}}"
-            for e in education
-        ]
-        out += [r"\end{entries}", ""]
-
-    skills = [s for s in c.skills if s.include and (s.label.strip() or s.items.strip())]
-    if skills:
-        rows = [rf"\textbf{{{rich(s.label)}:}} {rich(s.items)}" for s in skills]
-        out += [rf"\section{{{rich(t.skills)}}}", "{\\small", " \\\\[1.5pt]\n".join(rows), "}", ""]
-
-    experience = [e for e in c.experience if e.include]
-    if experience:
-        out += [rf"\section{{{rich(t.experience)}}}", r"\begin{entries}"]
-        for e in experience:
-            out.append(
-                rf"  \item \entry{{{rich(e.role)}}}{{{rich(e.dates)}}}{{{rich(e.organization)}}}{{{rich(e.location)}}}"
-            )
-            out += _bullets(e.bullets)
-        out += [r"\end{entries}", ""]
-
-    projects = [p for p in c.projects if p.include]
-    if projects:
-        out += [rf"\section{{{rich(t.projects)}}}", r"\begin{entries}"]
-        for p in projects:
-            out.append(
-                rf"  \item \project{{{rich(p.name)}}}{{{rich(p.tech)}}}"
-                if p.tech.strip()
-                else rf"  \item \textbf{{{rich(p.name)}}}"
-            )
-            out += _bullets(p.bullets)
-        out += [r"\end{entries}", ""]
-
-    awards = _bullets(c.awards)
-    if awards:
-        out += [rf"\section{{{rich(t.awards)}}}", *(line.lstrip() for line in awards), ""]
-
+    for section in c.sections:
+        if section.visible:
+            out += _SECTIONS[section.key](c)
     out.append(r"\end{document}")
     return "\n".join(out) + "\n"
+
+
+def _summary(c: ResumeContent) -> list[str]:
+    if not c.summary.strip():
+        return []
+    return [rf"\section{{{rich(c.titles.summary)}}}", rf"{{\small {rich(c.summary)}}}", ""]
+
+
+def _education(c: ResumeContent) -> list[str]:
+    education = [e for e in c.education if e.include]
+    if not education:
+        return []
+    rows = [
+        rf"  \item \entry{{{rich(e.school)}}}{{{rich(e.location)}}}{{{rich(e.degree)}}}{{{rich(e.dates)}}}"
+        for e in education
+    ]
+    return [rf"\section{{{rich(c.titles.education)}}}", r"\begin{entries}", *rows, r"\end{entries}", ""]
+
+
+def _skills(c: ResumeContent) -> list[str]:
+    skills = [s for s in c.skills if s.include and (s.label.strip() or s.items.strip())]
+    if not skills:
+        return []
+    rows = [rf"\textbf{{{rich(s.label)}:}} {rich(s.items)}" for s in skills]
+    return [rf"\section{{{rich(c.titles.skills)}}}", "{\\small", " \\\\[1.5pt]\n".join(rows), "}", ""]
+
+
+def _experience(c: ResumeContent) -> list[str]:
+    experience = [e for e in c.experience if e.include]
+    if not experience:
+        return []
+    out = [rf"\section{{{rich(c.titles.experience)}}}", r"\begin{entries}"]
+    for e in experience:
+        out.append(
+            rf"  \item \entry{{{rich(e.role)}}}{{{rich(e.dates)}}}{{{rich(e.organization)}}}{{{rich(e.location)}}}"
+        )
+        out += _bullets(e.bullets)
+    return [*out, r"\end{entries}", ""]
+
+
+def _projects(c: ResumeContent) -> list[str]:
+    projects = [p for p in c.projects if p.include]
+    if not projects:
+        return []
+    out = [rf"\section{{{rich(c.titles.projects)}}}", r"\begin{entries}"]
+    for p in projects:
+        heading = rf"\project{{{rich(p.name)}}}{{{rich(p.tech)}}}" if p.tech.strip() else rf"\textbf{{{rich(p.name)}}}"
+        out += [rf"  \item {heading}", *_bullets(p.bullets)]
+    return [*out, r"\end{entries}", ""]
+
+
+def _awards(c: ResumeContent) -> list[str]:
+    awards = _bullets(c.awards)
+    if not awards:
+        return []
+    return [rf"\section{{{rich(c.titles.awards)}}}", *(line.lstrip() for line in awards), ""]
+
+
+_SECTIONS = {
+    "summary": _summary,
+    "education": _education,
+    "skills": _skills,
+    "experience": _experience,
+    "projects": _projects,
+    "awards": _awards,
+}
 
 
 async def compile_pdf(tex: str) -> bytes:
