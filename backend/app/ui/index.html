@@ -43,34 +43,77 @@
 
   .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px;
     margin-bottom:16px; box-shadow:var(--shadow); }
-  #progress { position:fixed; inset:20px; z-index:60; max-width:1240px; margin:auto; overflow:auto;
-    box-shadow:0 20px 70px rgba(0,0,0,.35); }
-  .prog-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
-  .bar { height:6px; background:var(--raised); border-radius:99px; overflow:hidden; margin:12px 0; }
+  .run-backdrop { position:fixed; inset:0; z-index:60; display:flex; justify-content:center; align-items:flex-start;
+    padding:32px 16px; background:rgba(10,12,16,.65); backdrop-filter:blur(3px); }
+  .run { width:min(1040px,100%); max-height:100%; display:flex; flex-direction:column; overflow:hidden; background:var(--panel);
+    border:1px solid var(--line); border-radius:14px; box-shadow:0 24px 70px rgba(0,0,0,.35); }
+  body:has(#progress:not([hidden])) { overflow:hidden; }
+  .run-head { display:flex; align-items:center; gap:12px; padding:16px 22px; }
+  .run-head h2 { margin:0; font-size:17px; line-height:1.3; }
+  .run-head .grow { min-width:0; }
+  .pill { font-size:12px; font-weight:600; padding:3px 10px; border-radius:99px; white-space:nowrap;
+    color:var(--accent); background:var(--soft); }
+  .pill.done { color:var(--ok); background:color-mix(in srgb, var(--ok) 14%, transparent); }
+  .icon-btn { width:32px; height:32px; padding:0; font-size:20px; line-height:1; color:var(--muted); }
+  .bar { height:3px; flex:none; background:var(--line); }
   .bar div { height:100%; background:var(--accent); width:0; transition:width .4s; }
-  .stats { display:flex; gap:32px; flex-wrap:wrap; }
-  .stat b { font-size:20px; display:block; line-height:1.2; font-weight:700; }
+  .bar.done div { background:var(--ok); }
+  .run-body { overflow:auto; padding:20px 22px 24px; display:grid; gap:16px; align-content:start; }
+  .stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+  .stat { padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--raised); }
+  .stat b { font-size:24px; display:block; line-height:1.25; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .stat span { display:block; font-size:12px; color:var(--muted); }
+  .stat.good b { color:var(--ok); } .stat.alert b { color:var(--bad); }
   .chips { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
   .chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:3px 10px; border-radius:99px;
     background:var(--soft); color:var(--accent); }
   .chip.wait { background:transparent; border:1px solid var(--line); color:var(--muted); }
-  .results { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px; margin-top:8px; }
-  .res { display:flex; gap:8px; align-items:center; font-size:13px; padding:6px 8px; border-radius:8px; background:var(--raised); }
-  .res .n { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .activity { display:grid; gap:5px; max-height:220px; overflow:auto; margin-top:8px; }
+  .panel { border:1px solid var(--line); border-radius:var(--radius); }
+  .panel > summary { display:flex; align-items:center; gap:10px; margin:0; padding:11px 14px; list-style:none; }
+  .panel > summary::-webkit-details-marker { display:none; }
+  .panel > summary::before { content:"›"; font-size:17px; line-height:1; width:10px; transition:transform .15s; }
+  .panel[open] > summary::before { transform:rotate(90deg); }
+  .panel > summary strong { color:var(--text); font-size:13.5px; }
+  .panel > summary .note { margin-left:auto; font-size:12px; text-align:right; }
+  .panel-body { padding:0 14px 14px; }
+  .issues { display:grid; gap:6px; }
+  .issue { display:flex; gap:10px; align-items:baseline; padding:9px 14px; border-radius:8px; font-size:13px;
+    border:1px solid color-mix(in srgb, var(--warn) 35%, transparent); background:color-mix(in srgb, var(--warn) 8%, transparent); }
+  .issue.bad { border-color:color-mix(in srgb, var(--bad) 35%, transparent); background:color-mix(in srgb, var(--bad) 8%, transparent); }
+  .issue .dot { align-self:center; }
+  .issue span:last-child { color:var(--muted); min-width:0; overflow-wrap:anywhere; }
+  .results { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); column-gap:24px; max-height:280px; overflow:auto; }
+  .res { display:flex; gap:9px; align-items:center; font-size:13px; padding:7px 2px; border-bottom:1px solid var(--line); }
+  .res .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .res .v { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .res .new { color:var(--ok); font-weight:700; font-size:12px; }
+  .activity { display:grid; gap:5px; max-height:220px; overflow:auto; }
   .activity-row { display:grid; grid-template-columns:92px 1fr auto; gap:10px; align-items:center; padding:6px 8px;
     border-radius:7px; background:var(--raised); font-size:12px; }
   .activity-row .job-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .review-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:14px 0; padding-top:12px; border-top:1px solid var(--line); }
-  .review-tabs { display:flex; gap:5px; overflow:auto; margin:12px 0; }
-  .review-tabs button { white-space:nowrap; padding:5px 10px; font-size:12px; }
-  .review-tabs button.on { color:var(--accent); border-color:var(--accent); background:var(--soft); }
+  .review { display:grid; gap:12px; padding-top:18px; border-top:1px solid var(--line); }
+  .review-head { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .review-head h3 { margin:0; font-size:15px; }
+  .review-head p { margin:0; font-size:12px; color:var(--muted); }
+  .review-tabs { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end; }
+  .tab-group { display:grid; gap:4px; }
+  .tab-group > span { font-size:11px; font-weight:600; color:var(--muted); }
+  .segment { display:flex; flex-wrap:wrap; gap:2px; padding:3px; border-radius:9px; background:var(--raised); border:1px solid var(--line); }
+  .segment button { white-space:nowrap; padding:4px 10px; font-size:12px; border:0; border-radius:6px; background:transparent; color:var(--muted); }
+  .segment button:hover { color:var(--text); }
+  .segment button.on { color:var(--accent); background:var(--soft); }
+  .segment b { margin-left:5px; font-variant-numeric:tabular-nums; }
   .review-list { display:grid; gap:7px; }
-  .review-job { border:1px solid var(--line); border-radius:8px; background:var(--raised); padding:0 10px; }
-  .review-job summary { display:flex; align-items:center; gap:9px; padding:9px 0; color:var(--text); }
-  .review-job summary .rtitle { flex:1; font-weight:600; }
+  .review-list .empty { padding:28px 20px; background:transparent; }
+  .review-list .empty strong { display:block; color:var(--text); font-size:14px; margin-bottom:2px; }
+  .review-job { border:1px solid var(--line); border-radius:8px; background:var(--raised); padding:0 12px; }
+  .review-job[open] { padding-bottom:12px; }
+  .review-job summary { display:flex; align-items:center; gap:10px; margin:0; padding:10px 0; color:var(--text); }
+  .review-job summary .rtitle { flex:1; min-width:0; }
+  .review-job summary .rtitle b { display:block; font-weight:600; }
   .jd { white-space:pre-wrap; max-height:300px; overflow:auto; padding:10px; border-radius:7px; background:var(--panel); font-size:12px; }
-  .rule-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:10px; }
+  .rule-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .rule-grid input { width:100%; }
   .word-list { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
   .word { display:inline-flex; gap:5px; align-items:center; border-radius:99px; padding:3px 8px; background:var(--soft); color:var(--accent); font-size:12px; }
   .word button { border:0; padding:0; background:transparent; color:inherit; }
@@ -202,7 +245,7 @@
   .cgrid .empty { grid-column:1 / -1; padding:20px; }
   .modal footer { padding:14px 20px; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:10px; }
   @media (max-width:760px) { .job { grid-template-columns:40px 1fr; } .actions { grid-column:1 / -1; } .logo { width:40px; height:40px; }
-    #progress { inset:8px; } .rule-grid { grid-template-columns:1fr; }
+    .run-backdrop { padding:8px; } .rule-grid { grid-template-columns:1fr; } .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .top { padding:10px 12px; } .wrap { padding:16px 12px; } }
 </style>
 </head>
@@ -232,40 +275,50 @@
   </div>
 
   <div class="wrap jobs-only">
-    <div id="progress" class="card" hidden>
-      <div class="prog-head"><strong id="progTitle"></strong><span><span id="progTime" class="small muted"></span> <button id="closeReview" class="ghost">Close</button></span></div>
-      <div class="bar"><div id="progBar"></div></div>
-      <div class="stats">
-        <div class="stat"><b id="stDone">0</b><span class="small muted">sites done</span></div>
-        <div class="stat"><b id="stIndia">0</b><span class="small muted">India jobs seen</span></div>
-        <div class="stat"><b id="stFound">0</b><span class="small muted">jobs retrieved</span></div>
-        <div class="stat"><b id="stChecked">0</b><span class="small muted">fresher checked</span></div>
-        <div class="stat"><b id="stAI">0</b><span class="small muted">AI calls</span></div>
-        <div class="stat"><b id="stRules">0</b><span class="small muted">rule decisions</span></div>
-        <div class="stat"><b id="stNew">0</b><span class="small muted">new jobs stored</span></div>
-        <div class="stat"><b id="stFail">0</b><span class="small muted">failed</span></div>
-      </div>
-      <div id="nowWrap"><span class="small muted">Scraping now</span><div id="now" class="chips"></div></div>
-      <details open><summary>Live job and AI activity</summary><div id="activity" class="activity"></div></details>
-      <details id="waitWrap"><summary id="waitSummary"></summary><div id="wait" class="chips"></div></details>
-      <details id="doneWrap"><summary id="doneSummary"></summary><div id="results" class="results"></div></details>
-      <div class="review-actions">
-        <strong>Fresher review</strong><span class="grow"></span>
-        <button id="saveClassifier">Save rules &amp; prompt</button>
-        <button id="runRules" class="primary">1. Run preliminary rules</button>
-        <button id="runLLM" class="primary">2. Check unmarked with LLM</button>
-      </div>
-      <details id="classifierConfig">
-        <summary>Rules and model prompt</summary>
-        <div class="rule-grid">
-          <div><strong class="small">Primary rejection words (title)</strong><div id="rejectWords" class="word-list"></div><input id="rejectInput" type="text" placeholder="Add rejection wording and press Enter"></div>
-          <div><strong class="small">Primary acceptance words (title or JD)</strong><div id="acceptWords" class="word-list"></div><input id="acceptInput" type="text" placeholder="Add acceptance wording and press Enter"></div>
+    <div id="progress" class="run-backdrop" hidden>
+      <section class="run" role="dialog" aria-modal="true" aria-labelledby="progTitle">
+        <header class="run-head">
+          <div class="grow"><h2 id="progTitle"></h2><span id="progTime" class="small muted"></span></div>
+          <span id="progState" class="pill"></span>
+          <button id="closeReview" class="ghost icon-btn" aria-label="Close" title="Close">×</button>
+        </header>
+        <div id="progTrack" class="bar"><div id="progBar"></div></div>
+        <div class="run-body">
+          <div class="stats">
+            <div class="stat"><b id="stDone">0</b><span>Sites done</span></div>
+            <div class="stat"><b id="stFound">0</b><span>Jobs retrieved</span></div>
+            <div class="stat"><b id="stIndia">0</b><span>India jobs seen</span></div>
+            <div class="stat" id="newCard"><b id="stNew">0</b><span>New jobs stored</span></div>
+            <div class="stat" id="failCard"><b id="stFail">0</b><span>Sites failed</span></div>
+          </div>
+          <div id="nowWrap"><span class="small muted">Scraping now</span><div id="now" class="chips"></div></div>
+          <div id="issues" class="issues"></div>
+          <details id="activityWrap" class="panel"><summary><strong>Live job and AI activity</strong></summary><div class="panel-body"><div id="activity" class="activity"></div></div></details>
+          <details id="waitWrap" class="panel"><summary><strong id="waitSummary"></strong></summary><div class="panel-body"><div id="wait" class="chips"></div></div></details>
+          <details id="doneWrap" class="panel"><summary><strong id="doneSummary"></strong><span id="doneNote" class="note"></span></summary><div class="panel-body"><div id="results" class="results"></div></div></details>
+          <div class="review">
+            <div class="review-head">
+              <div class="grow"><h3>Fresher review</h3><p id="reviewSummary"></p></div>
+              <button id="runRules" class="primary">1. Run preliminary rules</button>
+              <button id="runLLM">2. Check unmarked with LLM</button>
+            </div>
+            <div id="reviewTabs" class="review-tabs"></div>
+            <div id="reviewJobs" class="review-list"></div>
+            <details id="classifierConfig" class="panel">
+              <summary><strong>Rules and model prompt</strong></summary>
+              <div class="panel-body">
+                <div class="rule-grid">
+                  <div><strong class="small">Primary rejection words (title)</strong><div id="rejectWords" class="word-list"></div><input id="rejectInput" type="text" placeholder="Add rejection wording and press Enter"></div>
+                  <div><strong class="small">Primary acceptance words (title or JD)</strong><div id="acceptWords" class="word-list"></div><input id="acceptInput" type="text" placeholder="Add acceptance wording and press Enter"></div>
+                </div>
+                <p class="small muted">Model prompt — used only for jobs left unmarked by the preliminary rules.</p>
+                <textarea id="modelPrompt"></textarea>
+                <button id="saveClassifier">Save rules &amp; prompt</button>
+              </div>
+            </details>
+          </div>
         </div>
-        <p class="small muted">Model prompt — used only for jobs left unmarked by the preliminary rules.</p>
-        <textarea id="modelPrompt"></textarea>
-      </details>
-      <div id="reviewTabs" class="review-tabs"></div>
-      <div id="reviewJobs" class="review-list"></div>
+      </section>
     </div>
 
     <div class="searchbox" id="searchbox">
@@ -381,7 +434,7 @@ let companies = [], selected = new Set(store.get("selected", [])), roles = store
 const removedCompanies = new Set(store.get("removedCompanies", []));
 let editingCompanyList = false;
 let tab = store.get("tab", "not_applied"), page = 1, running = false, pollTimer = null;
-let reviewOpen = true, reviewTab = "all", fetchState = null, classifierConfig = null;
+let wasBusy = null, reviewOpen = true, reviewTab = "all", fetchState = null, classifierConfig = null;
 const pageSize = 40;
 
 async function api(path, opts = {}) {
@@ -699,10 +752,11 @@ $("onlySel").onchange = () => { store.set("onlySel", $("onlySel").checked); page
 
 /* ---------- fetch progress ---------- */
 const REVIEW_TABS = [
-  ["all", "All fetched"], ["pre_yes", "Rules · Freshers"], ["pre_no", "Rules · Not freshers"],
-  ["pre_none", "Rules · Unmarked"], ["llm_yes", "LLM · Clear freshers"],
-  ["llm_no", "LLM · Not freshers"], ["llm_none", "LLM · Unclear"]
+  ["", [["all", "All new"]]],
+  ["By rules", [["pre_yes", "Fresher"], ["pre_no", "Not fresher"], ["pre_none", "Unmarked"]]],
+  ["By LLM", [["llm_yes", "Fresher"], ["llm_no", "Not fresher"], ["llm_none", "Unclear"]]]
 ];
+const openReviewJobs = new Set();
 function reviewMatch(j, key) {
   if (key === "all") return true;
   if (key.startsWith("pre_")) { const v = j.preliminary?.verdict; return key === "pre_yes" ? v === true : key === "pre_no" ? v === false : j.preliminary == null; }
@@ -716,22 +770,29 @@ function verdictBadge(result, pending = false) {
   return `<span class="badge" title="${esc(result.reason)}">Unclear</span>`;
 }
 function renderReview(s) {
-  const jobs = s.jobs || [];
-  $("reviewTabs").innerHTML = REVIEW_TABS.map(([key, label]) => {
-    const count = jobs.filter(j => reviewMatch(j, key)).length;
-    return `<button class="${key === reviewTab ? "on" : ""}" data-review-tab="${key}">${esc(label)} (${count})</button>`;
-  }).join("");
+  const jobs = s.jobs || [], any = jobs.length > 0;
+  $("reviewTabs").hidden = $("runRules").hidden = $("runLLM").hidden = !any;
+  $("reviewSummary").textContent = any
+    ? `${jobs.length} new · ${s.rules_checked || 0} decided by rules · ${s.ai_checked || 0} AI calls`
+    : "Checks the new jobs from this fetch for fresher eligibility.";
+  $("reviewTabs").innerHTML = REVIEW_TABS.map(([group, tabs]) => `<div class="tab-group">${group ? `<span>${group}</span>` : ""}<div class="segment">${tabs.map(([key, label]) =>
+    `<button class="${key === reviewTab ? "on" : ""}" aria-pressed="${key === reviewTab}" data-review-tab="${key}">${label}<b>${jobs.filter(j => reviewMatch(j, key)).length}</b></button>`).join("")}</div></div>`).join("");
+  const empty = (title, text) => `<div class="empty"><strong>${title}</strong>${text}</div>`;
+  const none = s.running ? empty("No new jobs yet", "New jobs appear here as sites finish.")
+    : !any ? empty("Nothing new to review", "This fetch stored no new India jobs.")
+    : empty("No jobs in this filter", "Pick another filter above.");
   $("reviewJobs").innerHTML = jobs.filter(j => reviewMatch(j, reviewTab)).map(j => {
     const result = j.llm || j.preliminary;
     const source = result?.provider ? `<span class="small muted">${esc(result.provider)}</span>` : "";
-    return `<details class="review-job"><summary><span class="rtitle">${esc(j.title)}</span><span class="small muted">${esc(j.company)} · ${esc(j.location || "Location unavailable")}</span>${verdictBadge(result, true)}${source}</summary>
+    return `<details class="review-job" data-job="${j.job_id}" ${openReviewJobs.has(String(j.job_id)) ? "open" : ""}><summary><span class="rtitle"><b>${esc(j.title)}</b><span class="small muted">${esc(j.company)} · ${esc(j.location || "Location unavailable")}</span></span>${source}${verdictBadge(result, true)}</summary>
       <div class="small muted">${esc(result?.reason || (j.llm_status === "running" ? "Model is checking this job…" : "Not classified yet"))}</div>
       <h4>Fetched job description</h4><div class="jd">${esc(j.description || "No job description was returned by the source.")}</div></details>`;
-  }).join("") || '<div class="empty">No jobs in this tab.</div>';
+  }).join("") || none;
   $("runRules").disabled = s.running || s.classifier_running || !jobs.length;
   $("runLLM").disabled = s.running || s.classifier_running || !jobs.some(j => j.preliminary == null);
   $("runLLM").textContent = s.classifier_running ? `Checking with LLM… ${s.llm_done || 0}` : "2. Check unmarked with LLM";
 }
+$("reviewJobs").addEventListener("toggle", e => { const id = e.target.dataset?.job; if (id) e.target.open ? openReviewJobs.add(id) : openReviewJobs.delete(id); }, true);
 $("reviewTabs").onclick = e => { const b = e.target.closest("button[data-review-tab]"); if (b) { reviewTab = b.dataset.reviewTab; renderReview(fetchState); } };
 
 function renderWords() {
@@ -757,7 +818,10 @@ $("classifierConfig").onclick = e => { const b = e.target.closest("button[data-k
 $("saveClassifier").onclick = () => saveClassifier().catch(e => alert(e.message));
 $("runRules").onclick = async () => { try { await saveClassifier(false); fetchState = await api("/fetch-all/preliminary", {method:"POST"}); renderReview(fetchState); } catch (e) { alert(e.message); } };
 $("runLLM").onclick = async () => { try { await saveClassifier(false); await api("/fetch-all/classify", {method:"POST"}); poll(); } catch (e) { alert(e.message); } };
-$("closeReview").onclick = () => { reviewOpen = false; $("progress").hidden = true; };
+const closeReview = () => { reviewOpen = false; $("progress").hidden = true; };
+$("closeReview").onclick = closeReview;
+$("progress").onclick = e => { if (e.target === $("progress")) closeReview(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("progress").hidden) closeReview(); });
 $("reviewFetch").onclick = () => { reviewOpen = true; $("progress").hidden = false; poll(); };
 
 async function startFetch() {
@@ -765,7 +829,7 @@ async function startFetch() {
     const ids = [...selected];
     if (!ids.length) return;
     await api("/fetch-all", {method: "POST", body: JSON.stringify({company_ids: ids})});
-    reviewOpen = true; reviewTab = "all"; $("modal").hidden = true; await loadClassifierConfig(); poll();
+    reviewOpen = true; reviewTab = "all"; openReviewJobs.clear(); $("modal").hidden = true; await loadClassifierConfig(); poll();
   } catch (e) { alert(e.message); }
 }
 $("fetch").onclick = startFetch; $("fetchTop").onclick = startFetch;
@@ -779,13 +843,16 @@ async function poll() {
   $("reviewFetch").hidden = false;
   $("progress").hidden = !reviewOpen;
   const failed = s.sites.filter(x => x.status === "failed").length;
-  $("progTitle").textContent = s.running ? `Fetching ${s.done} of ${s.total} sites…` : `Last fetch · ${s.done} of ${s.total} sites`;
-  $("progTime").textContent = `${s.running ? "running" : "finished"} · ${dur((s.finished_at ? new Date(s.finished_at) : new Date()) - new Date(s.started_at))}`;
+  const num = n => Number(n || 0).toLocaleString("en-IN"), stored = s.stored_jobs ?? s.new_jobs;
+  $("progTitle").textContent = s.running ? "Fetching jobs" : "Last fetch";
+  $("progTime").textContent = `${s.total} site${s.total === 1 ? "" : "s"} · ${dur((s.finished_at ? new Date(s.finished_at) : new Date()) - new Date(s.started_at))}`;
+  $("progState").textContent = s.running ? `${Math.round(s.total ? 100 * s.done / s.total : 0)}%` : "Finished";
+  $("progState").classList.toggle("done", !s.running);
+  $("progTrack").classList.toggle("done", !s.running);
   $("progBar").style.width = `${s.total ? 100 * s.done / s.total : 0}%`;
-  $("stDone").textContent = `${s.done}/${s.total}`; $("stIndia").textContent = s.india_jobs;
-  $("stFound").textContent = s.jobs_found || 0; $("stChecked").textContent = s.jobs_classified || 0;
-  $("stAI").textContent = s.ai_checked || 0; $("stRules").textContent = s.rules_checked || 0;
-  $("stNew").textContent = s.stored_jobs ?? s.new_jobs; $("stFail").textContent = failed;
+  $("stDone").textContent = `${s.done}/${s.total}`; $("stIndia").textContent = num(s.india_jobs);
+  $("stFound").textContent = num(s.jobs_found); $("stNew").textContent = num(stored); $("stFail").textContent = failed;
+  $("newCard").classList.toggle("good", stored > 0); $("failCard").classList.toggle("alert", failed > 0);
   $("nowWrap").hidden = !s.current.length;
   $("now").innerHTML = s.current.map(l => `<span class="chip">${esc(l)}</span>`).join("");
   const stageName = {fetching_jd:"Fetching JD", classifying:"Checking", classified:"Classified", stored:"Stored"};
@@ -794,13 +861,23 @@ async function poll() {
     const source = x.provider ? `${x.provider}${verdict ? " · " + verdict : ""}` : verdict;
     return `<div class="activity-row" title="${esc(x.reason || "")}"><span class="muted">${esc(stageName[x.stage] || x.stage)}</span><span class="job-name"><b>${esc(x.title || "Job")}</b> · ${esc(x.site)}</span><span>${esc(source)}</span></div>`;
   }).join("") || '<span class="small muted">Waiting for the first job…</span>';
+  $("activityWrap").hidden = !(s.running || s.classifier_running || s.activity?.length);
+  const busy = s.running || s.classifier_running;
+  if (busy !== wasBusy) { $("activityWrap").open = busy; wasBusy = busy; }
   renderReview(s);
   $("waitWrap").hidden = !s.pending.length; $("waitSummary").textContent = `Waiting (${s.pending.length})`;
   $("wait").innerHTML = s.pending.map(l => `<span class="chip wait">${esc(l)}</span>`).join("");
-  $("doneSummary").textContent = `Completed (${s.sites.length})`; $("doneWrap").open = !s.running;
   const dot = st => st === "succeeded" ? "ok" : st === "failed" ? "bad" : "part";
-  $("results").innerHTML = s.sites.map(x => `<div class="res" title="${esc(x.error || x.status)}"><span class="dot ${dot(x.status)}"></span>
-    <span class="n">${esc(x.site)}</span><span class="small muted">${x.status === "failed" ? "failed" : `${x.in_scope} · +${x.new}`}</span></div>`).join("");
+  const rank = x => ({bad: 0, part: 1, ok: 2})[dot(x.status)];
+  const sorted = [...s.sites].sort((a, b) => rank(a) - rank(b) || b.new - a.new || a.site.localeCompare(b.site));
+  const troubled = sorted.filter(x => rank(x) < 2);
+  $("doneWrap").hidden = !s.sites.length;
+  $("doneSummary").textContent = `Completed sites (${s.sites.length})`;
+  $("doneNote").textContent = "India jobs per site · new in green";
+  $("issues").hidden = !troubled.length;
+  $("issues").innerHTML = troubled.map(x => `<div class="issue ${dot(x.status)}"><span class="dot ${dot(x.status)}"></span><b>${esc(x.site)}</b><span>${esc(x.error || (x.status === "failed" ? "Fetch failed" : `Finished with status “${x.status}”`))}</span></div>`).join("");
+  $("results").innerHTML = sorted.map(x => `<div class="res" title="${esc(x.error || x.status)}"><span class="dot ${dot(x.status)}"></span>
+    <span class="n">${esc(x.site)}</span>${x.new > 0 ? `<span class="new">+${x.new}</span>` : ""}<span class="v">${x.status === "failed" ? "failed" : num(x.in_scope)}</span></div>`).join("");
   $("topStatus").textContent = s.running ? `Fetching ${s.done}/${s.total}…` : s.classifier_running ? `LLM checked ${s.llm_done || 0}` : "";
   if (s.running || s.classifier_running) { pollTimer = setTimeout(poll, 1500); loadJobs(); } else { loadCompanies(); loadJobs(); }
 }
