@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/layout/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Combobox } from "@/components/ui/combobox";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Empty } from "@/components/ui/empty";
 import { JobPicker } from "@/components/job-picker";
@@ -125,9 +126,9 @@ export function AtsPage(shell: Shell) {
             </div>
             {resumeSource === "saved" ? (
               resumes.length ? (
-                <select aria-label="Saved resume" value={resumeId ?? ""} onChange={(e) => setResumeId(Number(e.target.value))} className="h-10 rounded-full border bg-card px-4 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30">
-                  {resumes.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                </select>
+                <Combobox label="Saved resume" value={resumeId === null ? null : String(resumeId)} onChange={(v) => v && setResumeId(Number(v))}
+                  options={resumes.map((r) => ({ value: String(r.id), label: r.label, hint: `Updated ${new Date(r.updated_at ?? r.created_at).toLocaleDateString()}` }))}
+                  placeholder="Choose a saved resume" searchPlaceholder="Search resumes" />
               ) : (
                 <p className="text-sm text-muted-foreground">No saved resumes yet. <Link href="/resume" className="font-semibold text-brand hover:underline">Build one</Link> or upload a file.</p>
               )

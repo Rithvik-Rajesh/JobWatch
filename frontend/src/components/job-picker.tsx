@@ -1,7 +1,5 @@
-import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { api } from "@/lib/api";
 import type { JobList } from "@/lib/types";
 
@@ -10,46 +8,45 @@ export interface PickedJob {
   label: string;
 }
 
-/** Search the jobs JobWatch has stored and pick one. */
-export function JobPicker({ value, onChange }: { value: PickedJob | null; onChange: (job: PickedJob | null) => void }) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<JobList["items"]>([]);
-  useEffect(() => {
-    if (query.trim().length < 2) return setResults([]);
-    const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({ q: query.trim(), tab: "all", page_size: "8", page: "1" });
-      api<JobList>(`/jobs?${params}`).then((data) => setResults(data.items)).catch(() => setResults([]));
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [query]);
+type Item = JobList["items"][number];
 
-  if (value)
-    return (
-      <div className="flex items-center gap-3 rounded-2xl bg-muted p-3">
-        <span className="min-w-0 flex-1 truncate font-semibold">{value.label}</span>
-        <Button variant="ghost" size="xs" onClick={() => onChange(null)}>Change</Button>
-      </div>
-    );
+/** Search the jobs JobWatch has stored and pick one. With `tab`, the list starts with jobs in that tab (e.g. applied). */
+export function JobPicker({ value, onChange, tab = "all", placeholder = "Search jobs by title, company or skill" }: {
+  value: PickedJob | null;
+  onChange: (job: PickedJob | null) => void;
+  tab?: "all" | "applied";
+  placeholder?: string;
+}) {
+  const [query, setQuery] = useState("");
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const q = query.trim();
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ tab, page_size: "20", page: "1", scope: "all" });
+      if (q) params.set("q", q);
+      else if (tab === "all") return setItems([]);
+      setLoading(true);
+      api<JobList>(`/jobs?${params}`).then((data) => setItems(data.items)).catch(() => setItems([])).finally(() => setLoading(false));
+    }, q ? 250 : 0);
+    return () => window.clearTimeout(timer);
+  }, [query, tab]);
+
+  const options = items.map((job) => ({ value: String(job.id), label: `${job.title} · ${job.company.name}`, hint: [job.status?.label, job.location_text].filter(Boolean).join(" · ") }));
+  if (value && !options.some((o) => o.value === String(value.id))) options.unshift({ value: String(value.id), label: value.label, hint: "" });
+
   return (
-    <div className="grid gap-2">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input aria-label="Search your jobs" placeholder="Search jobs by title, company or skill" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
-      </div>
-      {results.length > 0 && (
-        <ul className="grid max-h-64 gap-1 overflow-auto">
-          {results.map((job) => (
-            <li key={job.id}>
-              <button type="button" onClick={() => onChange({ id: job.id, label: `${job.title} · ${job.company.name}` })} className="w-full rounded-xl px-3 py-2 text-left hover:bg-muted">
-                <span className="block truncate font-semibold">{job.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">{job.company.name} · {job.location_text || "India"}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {query.trim().length >= 2 && !results.length && <p className="px-1 text-xs text-muted-foreground">No jobs match.</p>}
-    </div>
+    <Combobox
+      label="Job"
+      options={options}
+      value={value ? String(value.id) : null}
+      onChange={(id) => onChange(id ? { id: Number(id), label: options.find((o) => o.value === id)!.label } : null)}
+      onSearch={setQuery}
+      loading={loading}
+      placeholder={tab === "applied" ? "Pick a job you applied to" : "Pick a job"}
+      searchPlaceholder={placeholder}
+      empty={query.trim() || tab !== "all" ? "No jobs match." : "Type to search your jobs."}
+    />
   );
 }
-
