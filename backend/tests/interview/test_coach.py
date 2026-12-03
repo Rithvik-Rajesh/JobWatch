@@ -93,48 +93,110 @@ def model(monkeypatch):
     return calls
 
 
-async def test_interview_flow_with_the_model(client, session, model):
+async def test_chat_with_interview_mode(client, session, model, monkeypatch):
+    from app.interview import chat
+
+    replies = []
+
+    async def fake_chat(system, messages, **kw):
+        replies.append((system, messages))
+        return "Lead with Evalify.", "fake-chat"
+
+    monkeypatch.setattr(chat, "chat_text", fake_chat)
     await client.put("/api/v1/resume/library", json=RESUME.model_dump(mode="json"))
     job = await make_job(session, title="Backend Engineer")
     job.description_text = JD
     await session.flush()
 
-    created = await client.post("/api/v1/interview/sessions", json={"job_id": job.id})
+    created = await client.post("/api/v1/nova/chats", json={"job_id": job.id})
     assert created.status_code == 201, created.text
-    body = created.json()
-    assert (
-        body["provider"] == "fake"
-        and body["total"] == 6
-        and body["context"]["resume_label"] == "Profile and project library"
-    )
+    c = created.json()
+    assert c["context"]["resume_label"] == "Profile and all projects" and c["messages"][0]["kind"] == "hello"
 
-    r = await client.post(
-        f"/api/v1/interview/sessions/{body['id']}/answers",
-        json={"question_index": 0, "answer": "In Evalify I used Redis for 1,800 users."},
-    )
-    turn = r.json()["turn"]
-    assert turn["follow_up"] == "How did you test it?" and turn["references"]["projects"] == ["Evalify – Exam Platform"]
-    assert 1 <= turn["clarity"] <= 5 and turn["evidence"] >= 3
-    listed = (await client.get("/api/v1/interview/sessions")).json()
-    assert listed[0]["answered"] == 1 and listed[0]["evidence"] == turn["evidence"]
-
-
-async def test_works_without_the_model(client):
-    await client.put("/api/v1/resume/library", json=RESUME.model_dump(mode="json"))
-    created = (
-        await client.post("/api/v1/interview/sessions", json={"job_description": JD, "job_title": "Backend Engineer"})
+    r = (
+        await client.post(
+            f"/api/v1/nova/chats/{c['id']}/messages", json={"content": "Which project should I lead with?"}
+        )
     ).json()
-    assert created["provider"] == "templates" and created["total"] >= 4
-    r = await client.post(
-        f"/api/v1/interview/sessions/{created['id']}/answers", json={"question_index": 0, "answer": "I don't know."}
+    assert [m["role"] for m in r["messages"]] == ["user", "assistant"] and r["messages"][1][
+        "content"
+    ] == "Lead with Evalify."
+    system, history = replies[-1]
+    assert "Evalify" in system and "Backend Engineer" in system and history[-1]["content"].startswith("Which project")
+
+    r = (await client.post(f"/api/v1/nova/chats/{c['id']}/messages", json={"content": "/interview"})).json()
+    assert (
+        r["chat"]["interview"] == {"index": 0, "total": 6, "provider": "fake"}
+        and r["messages"][-1]["kind"] == "question"
     )
-    turn = r.json()["turn"]
-    assert turn["scored_by"].startswith("heuristics") and "Name a specific project" in turn["feedback"]
+
+    r = (
+        await client.post(
+            f"/api/v1/nova/chats/{c['id']}/messages", json={"content": "In Evalify I used Redis for 1,800 users."}
+        )
+    ).json()
+    kinds = [m["kind"] for m in r["messages"]]
+    assert kinds == ["answer", "feedback", "question"]
+    feedback = r["messages"][1]["scores"]
+    assert feedback["follow_up"] == "How did you test it?" and feedback["references"]["projects"] == [
+        "Evalify – Exam Platform"
+    ]
+    assert r["chat"]["interview"]["index"] == 1
+
+    r = (await client.post(f"/api/v1/nova/chats/{c['id']}/interview/stop")).json()
+    assert (
+        r["chat"]["interview"] is None
+        and r["messages"][0]["kind"] == "summary"
+        and "1 answers" in r["messages"][0]["content"]
+    )
+
+    listed = (await client.get("/api/v1/nova/chats")).json()
+    assert listed[0]["id"] == c["id"] and listed[0]["title"].startswith("Backend Engineer")
+    assert len((await client.get(f"/api/v1/nova/chats/{c['id']}")).json()["messages"]) == 9
 
 
-async def test_needs_a_job_description(client):
-    r = await client.post("/api/v1/interview/sessions", json={"job_description": "too short"})
+async def test_without_the_model(client):
+    await client.put("/api/v1/resume/library", json=RESUME.model_dump(mode="json"))
+    c = (await client.post("/api/v1/nova/chats", json={"job_description": JD, "job_title": "Backend Engineer"})).json()
+    r = (await client.post(f"/api/v1/nova/chats/{c['id']}/messages", json={"content": "Hello"})).json()
+    assert r["messages"][1]["kind"] == "error" and "ollama serve" in r["messages"][1]["content"]
+    r = (await client.post(f"/api/v1/nova/chats/{c['id']}/interview")).json()
+    assert r["chat"]["interview"]["provider"] == "templates"
+    r = (await client.post(f"/api/v1/nova/chats/{c['id']}/messages", json={"content": "I don't know."})).json()
+    assert r["messages"][1]["scores"]["scored_by"].startswith("heuristics")
+
+
+async def test_interview_needs_a_job_description(client):
+    c = (await client.post("/api/v1/nova/chats", json={})).json()
+    assert c["title"] == "New chat"
+    r = await client.post(f"/api/v1/nova/chats/{c['id']}/interview")
     assert r.status_code == 422
+
+
+async def test_change_context_and_rename(client):
+    c = (await client.post("/api/v1/nova/chats", json={})).json()
+    r = await client.patch(
+        f"/api/v1/nova/chats/{c['id']}",
+        json={"change_context": True, "job_description": JD, "job_title": "SRE", "company": "Acme"},
+    )
+    assert r.json()["title"] == "SRE · Acme" and r.json()["messages"][-1]["kind"] == "context"
+    r = await client.patch(f"/api/v1/nova/chats/{c['id']}", json={"title": "Acme prep"})
+    assert r.json()["title"] == "Acme prep"
+    assert (await client.delete(f"/api/v1/nova/chats/{c['id']}")).status_code == 204
+
+
+async def test_prompts_crud(client):
+    defaults = (await client.get("/api/v1/nova/prompts")).json()
+    assert {"Interview", "Resume", "Outreach"} <= {p["tag"] for p in defaults}
+    made = (
+        await client.post(
+            "/api/v1/nova/prompts",
+            json={"title": "Salary", "tag": "Offer", "body": "How should I negotiate at {company}?"},
+        )
+    ).json()
+    edited = (await client.put(f"/api/v1/nova/prompts/{made['id']}", json={**made, "tag": "Negotiation"})).json()
+    assert edited["tag"] == "Negotiation"
+    assert (await client.delete(f"/api/v1/nova/prompts/{made['id']}")).status_code == 204
 
 
 def test_model_is_off_in_tests():

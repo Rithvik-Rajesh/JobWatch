@@ -1,4 +1,4 @@
-"""Nova: mock interviews built from a job and one of your resumes."""
+"""Nova: chats about a job and a resume, mock interviews inside them, and saved prompts."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -9,103 +9,98 @@ from sqlalchemy import select
 
 from app.core.auth import CurrentUser
 from app.core.db import SessionDep
-from app.core.errors import NotFound, ValidationFailed
-from app.interview.coach import Question, generate_questions, projects_of, resume_text, score_answer
-from app.models import Company, InterviewSession, Job
-from app.resume import service as resumes
-from app.resume.schemas import ResumeContent
+from app.core.errors import NotFound
+from app.interview import chat
+from app.models import InterviewSession, NovaPrompt
 
-router = APIRouter(tags=["interview"])
+router = APIRouter(tags=["nova"])
 
 
-class SessionIn(BaseModel):
-    resume_id: int | None = None  # a saved resume; empty uses your profile and whole project library
+class ContextIn(BaseModel):
+    resume_id: int | None = None  # a saved resume; empty uses your profile and every project
     job_id: int | None = None
     job_description: str | None = None
     job_title: str | None = None
     company: str | None = None
 
 
-class AnswerIn(BaseModel):
-    question_index: int = Field(ge=0)
-    answer: str = Field(min_length=1, max_length=8000)
+class ChatUpdate(ContextIn):
+    title: str | None = Field(default=None, max_length=200)
+    change_context: bool = False  # True when resume or job fields are being changed
 
 
-def _out(row: InterviewSession, full: bool = True) -> dict[str, Any]:
-    scored = [t for t in row.turns if "clarity" in t]
-
-    def average(key: str) -> float | None:
-        return round(sum(t[key] for t in scored) / len(scored), 1) if scored else None
-
-    out = {
-        "id": row.id, "title": row.title, "job_id": row.job_id, "resume_id": row.resume_id,
-        "provider": row.provider, "created_at": row.created_at,
-        "answered": len({t["question_index"] for t in scored}), "total": len(row.questions),
-        "clarity": average("clarity"), "evidence": average("evidence"),
-    }  # fmt: skip
-    if full:
-        out |= {
-            "questions": row.questions,
-            "turns": row.turns,
-            "context": {k: v for k, v in row.context.items() if k != "resume_text"},
-        }
-    return out
+class MessageIn(BaseModel):
+    content: str = Field(min_length=1, max_length=8000)
 
 
-async def _get(session, session_id: int) -> InterviewSession:
-    row = await session.get(InterviewSession, session_id)
+class PromptIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    tag: str = Field(min_length=1, max_length=40)
+    body: str = Field(min_length=1, max_length=4000)
+
+
+def _summary(row: InterviewSession) -> dict[str, Any]:
+    last = row.messages[-1] if row.messages else None
+    return {
+        "id": row.id,
+        "title": row.title,
+        "job_id": row.job_id,
+        "resume_id": row.resume_id,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at or row.created_at,
+        "preview": (last["content"][:120] if last else ""),
+        "interviewing": row.interview_index is not None,
+    }
+
+
+def _out(row: InterviewSession) -> dict[str, Any]:
+    context = {k: v for k, v in row.context.items() if k not in ("resume_text", "resume")}
+    return {**_summary(row), "messages": row.messages, "context": context, "interview": _interview(row)}
+
+
+def _interview(row: InterviewSession) -> dict[str, Any] | None:
+    if row.interview_index is None:
+        return None
+    return {"index": row.interview_index, "total": len(row.questions), "provider": row.provider}
+
+
+async def _get(session, chat_id: int) -> InterviewSession:
+    row = await session.get(InterviewSession, chat_id)
     if row is None:
-        raise NotFound("Interview not found")
+        raise NotFound("Chat not found")
     return row
 
 
-@router.get("/interview/sessions")
-async def list_sessions(session: SessionDep, user: CurrentUser):
-    rows = await session.scalars(select(InterviewSession).order_by(InterviewSession.id.desc()).limit(50))
-    return [_out(r, full=False) for r in rows]
+# ------------------------------------------------------------------------------------------------ chats
+@router.get("/nova/chats")
+async def list_chats(session: SessionDep, user: CurrentUser):
+    rows = await session.scalars(select(InterviewSession).order_by(InterviewSession.id.desc()).limit(100))
+    return sorted((_summary(r) for r in rows), key=lambda c: c["updated_at"], reverse=True)
 
 
-@router.post("/interview/sessions", status_code=201)
-async def create_session(body: SessionIn, session: SessionDep, user: CurrentUser):
-    if body.resume_id is not None:
-        content = (await resumes.get_resume(session, body.resume_id)).content
-        resume_label = (await resumes.get_resume(session, body.resume_id)).label
-    else:
-        library = await resumes.get_library(session)
-        content = library.model_copy(
-            update={"projects": [p.model_copy(update={"include": True}) for p in library.projects]}
+@router.post("/nova/chats", status_code=201)
+async def create_chat(body: ContextIn, session: SessionDep, user: CurrentUser):
+    context = await chat.build_context(session, **body.model_dump())
+    job = f" for {context['job_title']}" if context.get("job_title") else ""
+    hello = chat.message(
+        "assistant",
+        f"Hi, I'm Nova. I've read your {context['resume_label'].lower()}"
+        + (
+            f" and the job{job}."
+            if context.get("job_description")
+            else ". Add a job description to get advice for a specific role."
         )
-        resume_label = "Profile and project library"
-
-    description, title, company = body.job_description, body.job_title, body.company
-    if body.job_id is not None:
-        job = await session.get(Job, body.job_id)
-        if job is None:
-            raise NotFound("Job not found")
-        owner = await session.get(Company, job.company_id)
-        description, title, company = job.description_text, job.title, owner.name if owner else None
-    if not description or len(description.split()) < 20:
-        raise ValidationFailed(
-            "Nova needs the job description. Pick a job that has one or paste it (at least 20 words)."
-        )
-
-    questions, provider = await generate_questions(content, description, title, company)
+        + " Ask me anything about it, pick a saved prompt, or start a mock interview.",
+        "hello",
+    )
     row = InterviewSession(
-        title=" · ".join(x for x in (title or "Mock interview", company) if x),
+        title=chat.title_for(context),
         resume_id=body.resume_id,
         job_id=body.job_id,
-        context={
-            "job_title": title,
-            "company": company,
-            "job_description": description[:20000],
-            "resume_label": resume_label,
-            "resume": content.model_dump(mode="json"),
-            "resume_text": resume_text(content),
-            "projects": projects_of(content),
-        },
-        questions=[q.model_dump() for q in questions],
+        context=context,
+        questions=[],
         turns=[],
-        provider=provider,
+        messages=[hello],
     )
     session.add(row)
     await session.flush()
@@ -113,26 +108,98 @@ async def create_session(body: SessionIn, session: SessionDep, user: CurrentUser
     return _out(row)
 
 
-@router.get("/interview/sessions/{session_id}")
-async def get_session(session_id: int, session: SessionDep, user: CurrentUser):
-    return _out(await _get(session, session_id))
+@router.get("/nova/chats/{chat_id}")
+async def get_chat(chat_id: int, session: SessionDep, user: CurrentUser):
+    return _out(await _get(session, chat_id))
 
 
-@router.post("/interview/sessions/{session_id}/answers")
-async def answer(session_id: int, body: AnswerIn, session: SessionDep, user: CurrentUser):
-    row = await _get(session, session_id)
-    if body.question_index >= len(row.questions):
-        raise ValidationFailed("No such question")
-    question = Question.model_validate(row.questions[body.question_index])
-    content = ResumeContent.model_validate(row.context["resume"])
-    result = await score_answer(question, body.answer, content, row.context.get("job_title"))
-    turn = {"question_index": body.question_index, "answer": body.answer, "at": datetime.now(UTC).isoformat(), **result}
-    row.turns = [*row.turns, turn]
+@router.patch("/nova/chats/{chat_id}")
+async def update_chat(chat_id: int, body: ChatUpdate, session: SessionDep, user: CurrentUser):
+    row = await _get(session, chat_id)
+    if body.change_context:
+        old_title = chat.title_for(row.context)
+        context_in = body.model_dump(exclude={"title", "change_context"})
+        row.context = await chat.build_context(session, **context_in)
+        row.resume_id, row.job_id = body.resume_id, body.job_id
+        if row.title in (old_title, "New chat"):
+            row.title = chat.title_for(row.context)
+        chat._append(
+            row,
+            chat.message(
+                "assistant",
+                f"Context updated: {row.context['resume_label']}"
+                + (f", {chat.title_for(row.context)}." if row.context.get("job_title") else "."),
+                "context",
+            ),
+        )
+    if body.title is not None and body.title.strip():
+        row.title = body.title.strip()
     row.updated_at = datetime.now(UTC)
     await session.flush()
-    return {"turn": turn, "session": _out(row, full=False)}
+    return _out(row)
 
 
-@router.delete("/interview/sessions/{session_id}", status_code=204)
-async def delete_session(session_id: int, session: SessionDep, user: CurrentUser):
-    await session.delete(await _get(session, session_id))
+@router.delete("/nova/chats/{chat_id}", status_code=204)
+async def delete_chat(chat_id: int, session: SessionDep, user: CurrentUser):
+    await session.delete(await _get(session, chat_id))
+
+
+@router.post("/nova/chats/{chat_id}/messages")
+async def send_message(chat_id: int, body: MessageIn, session: SessionDep, user: CurrentUser):
+    row = await _get(session, chat_id)
+    new = await chat.send(row, body.content)
+    await session.flush()
+    return {"messages": new, "chat": _out(row)}
+
+
+@router.post("/nova/chats/{chat_id}/interview")
+async def start_interview(chat_id: int, session: SessionDep, user: CurrentUser):
+    row = await _get(session, chat_id)
+    new = await chat.start_interview(row)
+    await session.flush()
+    return {"messages": new, "chat": _out(row)}
+
+
+@router.post("/nova/chats/{chat_id}/interview/stop")
+async def stop_interview(chat_id: int, session: SessionDep, user: CurrentUser):
+    row = await _get(session, chat_id)
+    new = chat.stop_interview(row)
+    await session.flush()
+    return {"messages": new, "chat": _out(row)}
+
+
+# ------------------------------------------------------------------------------------------------ prompts
+def _prompt(p: NovaPrompt) -> dict[str, Any]:
+    return {"id": p.id, "title": p.title, "tag": p.tag, "body": p.body}
+
+
+@router.get("/nova/prompts")
+async def list_prompts(session: SessionDep, user: CurrentUser):
+    rows = await session.scalars(select(NovaPrompt).order_by(NovaPrompt.tag, NovaPrompt.title))
+    return [_prompt(p) for p in rows]
+
+
+@router.post("/nova/prompts", status_code=201)
+async def create_prompt(body: PromptIn, session: SessionDep, user: CurrentUser):
+    row = NovaPrompt(title=body.title.strip(), tag=body.tag.strip(), body=body.body.strip())
+    session.add(row)
+    await session.flush()
+    return _prompt(row)
+
+
+@router.put("/nova/prompts/{prompt_id}")
+async def update_prompt(prompt_id: int, body: PromptIn, session: SessionDep, user: CurrentUser):
+    row = await session.get(NovaPrompt, prompt_id)
+    if row is None:
+        raise NotFound("Prompt not found")
+    row.title, row.tag, row.body = body.title.strip(), body.tag.strip(), body.body.strip()
+    await session.flush()
+    return _prompt(row)
+
+
+@router.delete("/nova/prompts/{prompt_id}", status_code=204)
+async def delete_prompt(prompt_id: int, session: SessionDep, user: CurrentUser):
+    row = await session.get(NovaPrompt, prompt_id)
+    if row is None:
+        raise NotFound("Prompt not found")
+    await session.delete(row)

@@ -185,7 +185,7 @@ class ResumeVersion(IdMixin, Base):
 
 
 class InterviewSession(IdMixin, Base):
-    """A mock interview with Nova: questions from a job and a resume, and each scored answer."""
+    """A Nova chat: the resume and job it is about, the conversation, and an optional mock interview."""
 
     __tablename__ = "interview_sessions"
 
@@ -193,11 +193,24 @@ class InterviewSession(IdMixin, Base):
     resume_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("resume_versions.id", ondelete="SET NULL"))
     job_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
     context: Mapped[dict[str, Any]] = mapped_column(JSONB)  # resume and job text the questions were built from
-    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     turns: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    interview_index: Mapped[int | None] = mapped_column(Integer)  # the question being asked; None = not interviewing
     provider: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
     updated_at: Mapped[datetime | None]
+
+
+class NovaPrompt(IdMixin, Base):
+    """A reusable message for Nova, grouped by tag. {role} and {company} are filled from the chat's job."""
+
+    __tablename__ = "nova_prompts"
+
+    title: Mapped[str] = mapped_column(Text)
+    tag: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
 
 
 class Tag(IdMixin, Base):
