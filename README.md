@@ -76,13 +76,18 @@ and draws it as a heatmap over the PDF, with the reading order. It flags results
 summary, long bullets and missed titles. It is a model based on TheLadders' 2018 eye-tracking study and the
 F-shaped reading pattern, not real eye tracking (`backend/app/ats/scan.py`).
 
-## Nova mock interviews
+## Nova
 
-**Nova** (top bar) builds a mock interview from a job and one of your resumes: questions about your own projects,
-the job's skills, your experience and role fit. Answer in the chat and each answer is scored 1-5 on clarity and on
-evidence from your resume (named projects, your skills, real numbers), with feedback and a likely follow-up. Applied
-jobs have a **Prepare with Nova** button. It uses the configured model (Ollama by default; run `ollama serve`).
-Without a model it falls back to templated questions and heuristic scores.
+**Nova** (top bar) is a chat assistant for your job search. Start a chat by choosing a resume (a saved one, or
+your profile with every project) and a job: one you applied to, any stored job, or a pasted description. Chats keep
+their history in the sidebar, and the resume or job can be changed at any time.
+
+- Ask anything; Nova answers from your resume and the job, using the configured model (`ollama serve` by default).
+- **Prompts** are saved messages grouped by tag, with `{role}` and `{company}` filled from the chat's job. Defaults
+  cover interviews, resumes and outreach; save your own from the composer.
+- **Mock interview** (or `/interview`) asks tailored questions one at a time and scores each answer 1-5 on clarity
+  and on evidence from your resume, with feedback and a likely follow-up. `/stop` ends it with a summary.
+- Applied jobs have a **Prepare with Nova** button. Without a model, interviews use templates and heuristic scores.
 
 ## Browser extension
 
