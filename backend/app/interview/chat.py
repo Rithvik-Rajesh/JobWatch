@@ -147,7 +147,8 @@ def _summary(row: InterviewSession, *, stopped: bool = False) -> dict[str, Any]:
     head = "Interview stopped." if stopped else "That's the full interview."
     return message(
         "assistant",
-        f"{head} Average clarity {clarity}/5 and evidence {evidence}/5 over {len(scored)} answers. "
+        f"{head} Average clarity {clarity}/5 and evidence {evidence}/5 over {len(scored)} "
+        f"answer{'s' if len(scored) != 1 else ''}. "
         f"The one to practise again: “{q}”",
         "summary",
         clarity=clarity,

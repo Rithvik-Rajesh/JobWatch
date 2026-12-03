@@ -53,9 +53,39 @@ def _summary(row: InterviewSession) -> dict[str, Any]:
     }
 
 
+def _legacy_messages(row: InterviewSession) -> list[dict[str, Any]]:
+    """Interviews saved before Nova became a chat have questions and turns but no messages."""
+    out: list[dict[str, Any]] = []
+    at = row.created_at.isoformat()
+    for i, q in enumerate(row.questions):
+        out.append(
+            {"role": "assistant", "content": q["question"], "kind": "question", "at": at, "question_index": i,
+             "total": len(row.questions), "question_kind": q.get("kind"), "focus": q.get("focus", "")}
+        )  # fmt: skip
+        for t in (t for t in row.turns if t.get("question_index") == i):
+            out.append(
+                {"role": "user", "content": t["answer"], "kind": "answer", "at": t.get("at", at), "question_index": i}
+            )
+            scores = {
+                k: t.get(k)
+                for k in ("clarity", "evidence", "feedback", "stronger_answer", "follow_up", "references", "scored_by")
+            }
+            out.append(
+                {
+                    "role": "assistant",
+                    "content": t.get("feedback", ""),
+                    "kind": "feedback",
+                    "at": t.get("at", at),
+                    "scores": scores,
+                }
+            )
+    return out
+
+
 def _out(row: InterviewSession) -> dict[str, Any]:
     context = {k: v for k, v in row.context.items() if k not in ("resume_text", "resume")}
-    return {**_summary(row), "messages": row.messages, "context": context, "interview": _interview(row)}
+    messages = row.messages or _legacy_messages(row)
+    return {**_summary(row), "messages": messages, "context": context, "interview": _interview(row)}
 
 
 def _interview(row: InterviewSession) -> dict[str, Any] | None:

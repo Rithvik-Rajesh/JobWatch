@@ -147,7 +147,7 @@ async def test_chat_with_interview_mode(client, session, model, monkeypatch):
     assert (
         r["chat"]["interview"] is None
         and r["messages"][0]["kind"] == "summary"
-        and "1 answers" in r["messages"][0]["content"]
+        and "over 1 answer." in r["messages"][0]["content"]
     )
 
     listed = (await client.get("/api/v1/nova/chats")).json()
