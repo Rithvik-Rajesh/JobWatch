@@ -61,6 +61,15 @@ def job_conditions(
 ) -> list:
     """WHERE clauses for a Job joined with Application, Company and Status. `skip` drops one facet's filter."""
     conds: list = []
+    # Jobs you saved yourself (browser extension, bookmarklet, manual entry) skip the discovery filters below:
+    # role keywords, "Engineering only" and the company picker exist to sift scraped listings, not your own.
+    saved_by_you = (
+        select(Posting.id)
+        .join(Source, Source.id == Posting.source_id)
+        .where(Posting.job_id == Job.id, Source.key.in_(USER_SOURCES))
+        .correlate(Job)
+        .exists()
+    )
     if not filters.include_merged:
         conds.append(Job.merged_into_job_id.is_(None))
 
@@ -72,7 +81,7 @@ def job_conditions(
     if filters.q and filters.q.strip():
         conds.append(Job.search_vector.op("@@")(func.websearch_to_tsquery("simple", filters.q.strip())))
     if filters.company_id and skip != "company":
-        conds.append(Job.company_id.in_(filters.company_id))
+        conds.append(or_(Job.company_id.in_(filters.company_id), saved_by_you))
     if filters.status and skip != "status":
         conds.append(Status.key.in_(filters.status))
     if filters.status_category:
@@ -99,7 +108,7 @@ def job_conditions(
         if x <= 2:  # junior search: drop clearly senior titles
             conds.append(~Job.title.op("~*")(SENIOR_TITLE))
     if filters.role:
-        conds.append(or_(*[Job.title.ilike(f"%{r.strip()}%") for r in filters.role if r.strip()]))
+        conds.append(or_(*[Job.title.ilike(f"%{r.strip()}%") for r in filters.role if r.strip()], saved_by_you))
     if filters.internships_only:
         conds.append(Job.title.op("~*")(INTERN_TITLE))
     if filters.fresher is not None:
@@ -107,10 +116,16 @@ def job_conditions(
     if filters.tech_only:
         desc = func.coalesce(Job.description_text, "")
         conds.append(
-            and_(
-                ~Job.title.op("~*")(NON_TECH_TITLE),
-                or_(Job.title.op("~*")(TECH_TITLE), and_(~Job.title.op("~*")(HARDWARE_TITLE), desc.op("~*")(TECH_JD))),
-                ~and_(Job.title.op("~*")(HARDWARE_TITLE), ~Job.title.op("~*")(TECH_TITLE)),
+            or_(
+                saved_by_you,
+                and_(
+                    ~Job.title.op("~*")(NON_TECH_TITLE),
+                    or_(
+                        Job.title.op("~*")(TECH_TITLE),
+                        and_(~Job.title.op("~*")(HARDWARE_TITLE), desc.op("~*")(TECH_JD)),
+                    ),
+                    ~and_(Job.title.op("~*")(HARDWARE_TITLE), ~Job.title.op("~*")(TECH_TITLE)),
+                ),
             )
         )
     if filters.tab and filters.tab != "all":
@@ -165,6 +180,7 @@ def job_conditions(
     return conds
 
 
+USER_SOURCES = ("capture", "manual")
 FRESHER_TITLE = r"\m(intern|internship|graduate|grad|fresher|entry[- ]level|trainee|apprentice|new grad)\M"
 INTERN_TITLE = r"\m(intern|internship|interns)\M"
 SENIOR_TITLE = r"\m(senior|sr|lead|principal|staff|manager|director|head|vp|vice president|architect|avp|pmts|smts|lmts|distinguished|fellow)\M"

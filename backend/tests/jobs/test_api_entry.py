@@ -318,3 +318,20 @@ async def test_application_untouched_by_edits(client, session):
     await client.patch(f"{API}/jobs/{created['id']}", json={"title": "Dev 2"})
     await session.refresh(app)
     assert app.status_id == await status_id(session, "interviewing")
+
+
+async def test_jobs_you_saved_skip_discovery_filters(client):
+    body = {
+        "page_url": "https://careers.unlisted.example/jobs/5",
+        "page_title": "x",
+        "json_ld": [{"@type": "JobPosting", "title": "External Intern", "hiringOrganization": {"name": "Unlisted Co"},
+                     "jobLocation": {"address": {"addressLocality": "Bengaluru", "addressCountry": "IN"}}}],
+        "initial_status": "applied",
+    }  # fmt: skip
+    saved = (await client.post(f"{API}/jobs/capture", json=body)).json()
+    params = {"tab": "applied", "role": ["software", "data"], "tech_only": "true", "company_id": [999999]}
+    r = await client.get(f"{API}/jobs", params=params)
+    assert saved["job_id"] in [j["id"] for j in r.json()["items"]]
+    # Explicit narrowing toggles still apply.
+    r = await client.get(f"{API}/jobs", params={**params, "fresher": "false"})
+    assert saved["job_id"] not in [j["id"] for j in r.json()["items"]]
