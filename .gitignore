@@ -13,6 +13,9 @@ dist/
 .env
 .env.*
 !.env.example
+*.pem
+*.crx
+*.zip
 # OS / editors
 .DS_Store
 .idea/
