@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { CheckRunPanel } from "@/features/settings/check-run-panel";
 import { ExtensionCard } from "@/features/settings/extension-card";
+import { ScheduleCard } from "@/features/settings/schedule-card";
 import { ScraperRow } from "@/features/settings/scraper-row";
 import { outcomeOf, useScrapers, type Outcome } from "@/features/settings/use-scrapers";
 import { DOWNLOAD_REGISTRY_URL } from "@/lib/api";
@@ -44,6 +45,8 @@ export function SettingsPage(shell: Shell) {
             <Button disabled={!!busy || !checkable.length} onClick={() => scrapers.check(checkable)}><ShieldCheck />Check all supported sites</Button>
           </div>
         </header>
+
+        <ScheduleCard />
 
         <ExtensionCard />
 
