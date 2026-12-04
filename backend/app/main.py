@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -25,6 +27,8 @@ from app.resume.router import router as resume_router
 from app.settings.router import router as settings_router
 from app.sites.fetch_all import router as fetch_router
 from app.sites.router import router as sites_router
+from app.sites.schedule import router as schedule_router
+from app.sites.schedule import run_forever as run_fetch_schedule
 from app.sites.watchlist import router as watchlist_router
 from app.sources.router import router as sources_router
 from app.statuses.router import router as statuses_router
@@ -54,7 +58,13 @@ def install_ui(app: FastAPI, dist: Path = UI_DIST) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     configure_logging()
+    # Daily scheduled fetches (Settings → Fetch schedule). Off in tests, which drive `schedule.tick` directly.
+    scheduler = None if get_settings().env == "test" else asyncio.create_task(run_fetch_schedule())
     yield
+    if scheduler:
+        scheduler.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await scheduler
     await dispose_engine()
 
 
@@ -79,6 +89,7 @@ def create_app() -> FastAPI:
         sites_router,
         watchlist_router,
         fetch_router,
+        schedule_router,
         statuses_router,
         settings_router,
         sources_router,

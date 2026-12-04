@@ -34,6 +34,7 @@ def _fresh_state() -> dict[str, Any]:
         "running": False,
         "started_at": None,
         "finished_at": None,
+        "trigger": None,  # "manual" or "schedule"
         "total": 0,  # sites in this fetch
         "done": 0,
         "new_jobs": 0,
@@ -141,7 +142,7 @@ async def _eligible(company_ids: list[int] | None = None) -> list[dict[str, Any]
     ]
 
 
-async def _run(sites: list[dict[str, Any]]) -> None:
+async def _run(sites: list[dict[str, Any]], trigger: str = "manual") -> None:
     from app.discovery.http import PoliteClient
     from app.discovery.pipeline import run_site
 
@@ -167,7 +168,7 @@ async def _run(sites: list[dict[str, Any]]) -> None:
                 try:
                     r = await run_site(
                         site["site_id"],
-                        trigger="manual",
+                        trigger=trigger,
                         fetcher=client,
                         progress=lambda event: _record_progress(label, event),
                         classify_new=False,
@@ -190,9 +191,9 @@ async def _run(sites: list[dict[str, Any]]) -> None:
         await asyncio.gather(*(one(s) for s in sites))
 
 
-async def _runner(sites: list[dict[str, Any]]) -> None:
+async def _runner(sites: list[dict[str, Any]], trigger: str = "manual") -> None:
     try:
-        await _run(sites)
+        await _run(sites, trigger)
     finally:
         _state.update(running=False, current=[], pending=[], finished_at=datetime.now(UTC).isoformat())
 
@@ -236,20 +237,33 @@ async def scrapable_companies(user: CurrentUser) -> list[dict[str, Any]]:
     return sorted(out.values(), key=lambda c: c["name"].lower())
 
 
-@router.post("/fetch-all", status_code=202)
-async def start_fetch(user: CurrentUser, body: FetchRequest | None = None) -> dict[str, Any]:
+def is_running() -> bool:
+    return bool(_state["running"] or _state["classifier_running"])
+
+
+async def begin_fetch(company_ids: list[int] | None = None, trigger: str = "manual") -> dict[str, Any]:
+    """Start a fetch in the background. `trigger` is "manual" (Fetch jobs button) or "schedule" (daily times)."""
     global _task, _state
     if _state["running"]:
         raise Conflict("A fetch is already running")
-    sites = await _eligible((body.company_ids if body else None) or None)
+    sites = await _eligible(company_ids or None)
     if not sites:
         raise ValidationFailed("No scrapable sites for the selected companies")
     _state = _fresh_state()
     _state.update(
-        running=True, started_at=datetime.now(UTC).isoformat(), total=len(sites), pending=[s["label"] for s in sites]
+        running=True,
+        started_at=datetime.now(UTC).isoformat(),
+        trigger=trigger,
+        total=len(sites),
+        pending=[s["label"] for s in sites],
     )
-    _task = asyncio.create_task(_runner(sites))
+    _task = asyncio.create_task(_runner(sites, trigger))
     return _state
+
+
+@router.post("/fetch-all", status_code=202)
+async def start_fetch(user: CurrentUser, body: FetchRequest | None = None) -> dict[str, Any]:
+    return await begin_fetch(body.company_ids if body else None)
 
 
 @router.get("/fetch-all")
