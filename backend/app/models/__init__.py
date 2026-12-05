@@ -16,7 +16,7 @@ from app.models.catalog import (
     Tag,
 )
 from app.models.jobs import DuplicateSuggestion, Job, JobTag, JobVersion, Posting, SalaryRecord
-from app.models.ops import NotificationOutbox, ScrapeRun, WorkerHeartbeat
+from app.models.ops import NotificationOutbox, RejectedPosting, ScrapeRun, WorkerHeartbeat
 
 __all__ = [
     "AppSetting",
@@ -36,6 +36,7 @@ __all__ = [
     "NotificationOutbox",
     "NovaPrompt",
     "Posting",
+    "RejectedPosting",
     "Reminder",
     "ResumeVersion",
     "SalaryRecord",

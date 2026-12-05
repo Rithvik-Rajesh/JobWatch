@@ -54,6 +54,21 @@ class ScrapeRun(IdMixin, Base):
     )
 
 
+class RejectedPosting(Base):
+    """A posting that only its description showed to be out of scope. The job itself is not stored; this row
+    stops later runs from downloading the same description again."""
+
+    __tablename__ = "rejected_postings"
+
+    career_site_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("career_sites.id", ondelete="CASCADE"), primary_key=True
+    )
+    external_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    check_key: Mapped[str] = mapped_column(Text)  # hash of the listing fields and location settings judged
+    reason: Mapped[str] = mapped_column(Text)
+    checked_at: Mapped[datetime]
+
+
 class NotificationOutbox(IdMixin, Base):
     """Transactional outbox. Inserted in the same transaction as the domain change; the unique
     (channel, dedupe_key) makes duplicate notifications impossible."""
