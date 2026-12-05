@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { CheckRunPanel } from "@/features/settings/check-run-panel";
+import { DiscordCard } from "@/features/settings/discord-card";
 import { ExtensionCard } from "@/features/settings/extension-card";
 import { ScheduleCard } from "@/features/settings/schedule-card";
 import { ScraperRow } from "@/features/settings/scraper-row";
@@ -47,6 +48,8 @@ export function SettingsPage(shell: Shell) {
         </header>
 
         <ScheduleCard />
+
+        <DiscordCard />
 
         <ExtensionCard />
 

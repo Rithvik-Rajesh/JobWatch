@@ -44,6 +44,14 @@ class Settings(BaseSettings):
     latex_command: str = "tectonic"
     latex_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
 
+    # Where people open JobWatch, e.g. https://jobs.example.com. Empty = the address of the current request,
+    # which is right unless a proxy hides it. OAuth redirects and links in notifications use it.
+    public_url: str = ""
+    # Discord notifications (https://discord.com/developers/applications → OAuth2). Add the redirect shown on
+    # the Settings page (<JobWatch address>/api/v1/integrations/discord/callback). Empty client id = hidden.
+    discord_client_id: str = ""
+    discord_client_secret: SecretStr = SecretStr("")
+
     @property
     def is_production(self) -> bool:
         return self.env == "production"
