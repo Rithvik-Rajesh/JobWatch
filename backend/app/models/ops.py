@@ -87,3 +87,17 @@ class WorkerHeartbeat(Base):
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     beat_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+
+
+class Integration(Base):
+    """A connected outside service (one row per provider). `secret` is encrypted with app.core.crypto;
+    `details` holds what is safe to show (server, channel, webhook name)."""
+
+    __tablename__ = "integrations"
+
+    provider: Mapped[str] = mapped_column(Text, primary_key=True)
+    secret: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    connected_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
+    last_sent_at: Mapped[datetime | None]
+    last_error: Mapped[str | None] = mapped_column(Text)

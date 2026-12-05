@@ -196,6 +196,17 @@ async def _runner(sites: list[dict[str, Any]], trigger: str = "manual") -> None:
         await _run(sites, trigger)
     finally:
         _state.update(running=False, current=[], pending=[], finished_at=datetime.now(UTC).isoformat())
+    await _notify(trigger)
+
+
+async def _notify(trigger: str) -> None:
+    """Post this fetch's new in-scope jobs to the connected Discord channel, if any. Never fails the fetch."""
+    from app.integrations.discord import notify_new_jobs
+
+    try:
+        await notify_new_jobs([job["job_id"] for job in _state["jobs"]], trigger)
+    except Exception:
+        log.exception("fetch_notify_failed")
 
 
 class FetchRequest(BaseModel):

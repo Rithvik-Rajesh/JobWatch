@@ -16,7 +16,7 @@ from app.models.catalog import (
     Tag,
 )
 from app.models.jobs import DuplicateSuggestion, Job, JobTag, JobVersion, Posting, SalaryRecord
-from app.models.ops import NotificationOutbox, ScrapeRun, WorkerHeartbeat
+from app.models.ops import Integration, NotificationOutbox, ScrapeRun, WorkerHeartbeat
 
 __all__ = [
     "AppSetting",
@@ -27,6 +27,7 @@ __all__ = [
     "CompanyAlias",
     "Contact",
     "DuplicateSuggestion",
+    "Integration",
     "Interview",
     "InterviewSession",
     "Job",

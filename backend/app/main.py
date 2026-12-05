@@ -20,6 +20,7 @@ from app.dashboard.router import router as dashboard_router
 from app.extension.router import router as extension_router
 from app.health.router import probe_router
 from app.health.router import router as health_router
+from app.integrations.router import router as integrations_router
 from app.interview.router import router as interview_router
 from app.jobs.router import router as jobs_router
 from app.reminders.router import router as reminders_router
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
         watchlist_router,
         fetch_router,
         schedule_router,
+        integrations_router,
         statuses_router,
         settings_router,
         sources_router,
