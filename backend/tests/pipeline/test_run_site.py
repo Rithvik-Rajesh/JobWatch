@@ -8,7 +8,8 @@ from sqlalchemy import func, select
 from app.discovery.adapters.base import PortalBlocked, RateLimited, RobotsDisallowed, TransientError
 from app.discovery.pipeline import run_site
 from app.discovery.rate_limit import RateLimitSettings
-from app.models import CareerSite, Company, Job, JobVersion, Posting, ScrapeRun
+from app.discovery.rejects import RECHECK_AFTER
+from app.models import CareerSite, Company, Job, JobVersion, Posting, RejectedPosting, ScrapeRun
 from app.models.enums import Availability, HealthStatus, RunStatus, ScopeMatch
 from app.settings.registry import get_setting, put_setting
 from tests.discovery_support import FixtureFetcher
@@ -487,3 +488,77 @@ async def test_slow_domain_downloads_fewer_descriptions(env, session):
 
     s = await env.run(listing(lp("A", "Engineer"), lp("B", "Developer")), fetcher=Gapped())
     assert s.details_fetched == 1 and gaps == {"example.com": 3.0}
+
+
+# ------------------------------------------------------------------------------------------ remembered rejections
+def _located(monkeypatch, adapter, places):
+    """Descriptions that name `places[external_id]`; every request is recorded."""
+    from app.discovery.adapters.base import DetailRecord
+
+    async def detail(self, config, posting, http):
+        adapter.detail_calls.append(posting.external_id)
+        if adapter.detail_error is not None:
+            raise adapter.detail_error
+        return DetailRecord(description_text="Great job", location_texts=[places[posting.external_id]])
+
+    monkeypatch.setattr(adapter, "detail", detail)
+
+
+async def test_description_of_out_of_scope_job_is_not_downloaded_again(env, session, monkeypatch):
+    _located(monkeypatch, env.adapter, {"A": "Austin, TX"})
+    a = lp("A", "Engineer", "2 Locations")
+    s1 = await env.run(listing(a))
+    assert (s1.details_fetched, s1.postings_out_of_scope, s1.postings_new) == (1, 1, 0)
+
+    s2 = await env.run(listing(a), at=T0 + H)
+    assert (s2.details_fetched, s2.postings_out_of_scope, s2.postings_new) == (0, 1, 0)
+    assert env.adapter.detail_calls == ["A"]
+    run = await session.get(ScrapeRun, s2.scrape_run_id)
+    assert {"code": "details_skipped_known_out_of_scope", "count": 1} in run.warnings
+
+
+async def test_rejection_is_dropped_when_the_listing_or_location_settings_change(env, session, monkeypatch):
+    places = {"A": "Austin, TX"}
+    _located(monkeypatch, env.adapter, places)
+    await env.run(listing(lp("A", "Engineer", "2 Locations")))
+
+    places["A"] = "Pune, India"
+    changed = lp("A", "Engineer", "3 Locations")
+    s = await env.run(listing(changed), at=T0 + H)
+    assert (s.details_fetched, s.postings_new) == (1, 1)
+    assert await count(session, RejectedPosting) == 0
+
+    places["B"] = "Austin, TX"
+    b = lp("B", "Developer", "2 Locations")
+    await env.run(listing(changed, b), at=T0 + 2 * H)
+    await put_setting(session, "location_scope", {"countries": ["IN", "US"]})
+    s = await env.run(listing(changed, b), at=T0 + 3 * H)
+    assert (s.details_fetched, s.postings_new) == (1, 1)
+
+
+async def test_old_rejections_are_checked_again_and_survive_a_failed_check(env, session, monkeypatch):
+    places = {"A": "Austin, TX"}
+    _located(monkeypatch, env.adapter, places)
+    a = lp("A", "Engineer", "2 Locations")
+    await env.run(listing(a))
+
+    later = T0 + RECHECK_AFTER
+    env.adapter.detail_error = TransientError("boom")
+    s = await env.run(listing(a), at=later)
+    assert (s.postings_new, s.postings_out_of_scope) == (0, 1)
+    assert env.adapter.detail_calls == ["A", "A"]
+
+    env.adapter.detail_error = None
+    places["A"] = "Pune, India"
+    s = await env.run(listing(a), at=later + H)
+    assert (s.postings_new, s.postings_in_scope) == (1, 1)
+    assert await count(session, RejectedPosting) == 0
+
+
+async def test_rejections_of_delisted_jobs_are_forgotten_only_after_a_complete_listing(env, session, monkeypatch):
+    _located(monkeypatch, env.adapter, {"A": "Austin, TX"})
+    await env.run(listing(lp("A", "Engineer", "2 Locations")))
+    await env.run(listing(complete=False), at=T0 + H)
+    assert await count(session, RejectedPosting) == 1
+    await env.run(listing(), at=T0 + 2 * H)
+    assert await count(session, RejectedPosting) == 0

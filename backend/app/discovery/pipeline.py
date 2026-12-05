@@ -9,7 +9,8 @@ Counter semantics (scrape_runs / RunSummary):
   postings_in_scope / postings_unknown_scope / postings_out_of_scope   final India-gate decisions
                        (after detail evidence); they add up to `seen` minus postings with a missing title/url
   postings_filtered    in-scope/unknown postings dropped by the global title filters (not stored)
-Out-of-scope and filtered postings are never stored.
+Out-of-scope and filtered postings are never stored. When it took a description to find that a posting is out of
+scope, `rejects` remembers it so that later runs do not download that description again.
 
 Anomaly checks run after detail fetching and BEFORE ingest: a quarantined run stores nothing and records no misses.
 """
@@ -32,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_sessionmaker
 from app.core.errors import NotFound
 from app.core.logging import get_logger
-from app.discovery import anomaly
+from app.discovery import anomaly, rejects
 from app.discovery.adapters import get_adapter
 from app.discovery.adapters.base import (
     AdapterError,
@@ -104,6 +105,8 @@ class _Candidate:
     touch_only: bool = False  # unchanged open posting: only mark it seen
     backfill: bool = False  # stored earlier without a description; fetching it now
     existing_id: int | None = None
+    reject_key: str | None = None  # set when this run's description showed it is out of scope
+    recheck: bool = False  # remembered as out of scope long enough ago to look again
     classification: FresherClassification | None = None
 
 
@@ -434,6 +437,8 @@ async def run_site(
         keep = [c for c in candidates if c.decision.scope != ScopeMatch.out_of_scope and not c.filtered]
         async with sf() as s:
             existing = await _existing_postings(s, site.company_id, [c.posting.external_id for c in keep])
+            remembered = await rejects.load(s, site.id)
+        known_out = 0
         for c in keep:
             row = existing.get(c.posting.external_id)
             c.existing_id = row.id if row else None
@@ -443,11 +448,24 @@ async def run_site(
             c.backfill = row is not None and row.detail_fetched_at is None and not title_only
             c.needs_detail = row is None or c.backfill
             c.touch_only = row is not None
+            reject = remembered.get(c.posting.external_id)
+            if (
+                row is None
+                and reject is not None
+                and c.decision.scope == ScopeMatch.unknown
+                and reject.check_key == rejects.check_key(c.posting, loc_cfg)
+            ):
+                # Stays out of scope unless a fresh description says otherwise.
+                c.decision = ScopeDecision(ScopeMatch.out_of_scope, reject.reason)
+                c.recheck = now - reject.checked_at >= rejects.RECHECK_AFTER
+                c.needs_detail = c.recheck
+                known_out += not c.recheck
         deferred = skipped_senior = 0
-        new = [c for c in keep if c.existing_id is None]
+        new = [c for c in keep if c.existing_id is None and c.decision.scope != ScopeMatch.out_of_scope]
+        rechecks = [c for c in keep if c.recheck]  # last, so they never crowd out jobs not yet seen
         missing = [c for c in keep if c.backfill]
         random.shuffle(missing)  # so a few descriptions that always fail cannot starve the rest
-        for c in [*new, *missing]:
+        for c in [*new, *missing, *rechecks]:
             if not c.posting.has_full_detail and title_rejection(c.posting.title, fresher_cfg):
                 # The title alone already makes this "not fresher"; skip the JD request (and any model call).
                 skipped_senior += 1
@@ -476,12 +494,14 @@ async def run_site(
                 decision = evaluate_listing(c.posting, c.detail, loc_cfg)
                 if c.backfill and decision.scope == ScopeMatch.out_of_scope:
                     continue  # leave the stored job as it is rather than counting it as gone
+                if c.existing_id is None and decision.scope == ScopeMatch.out_of_scope:
+                    c.reject_key = rejects.check_key(c.posting, loc_cfg)
                 c.decision = decision
                 c.touch_only = False
 
         classifier = JobClassifier(classifier_settings=fresher_cfg)
         for c in keep:
-            if c.existing_id is not None:
+            if c.existing_id is not None or c.decision.scope == ScopeMatch.out_of_scope:
                 continue
             description = None
             if c.detail is not None:
@@ -501,6 +521,8 @@ async def run_site(
 
         if deferred:
             outcome.warnings.append({"code": "details_deferred", "count": deferred, "cap": detail_cap})
+        if known_out:
+            outcome.warnings.append({"code": "details_skipped_known_out_of_scope", "count": known_out})
         if skipped_senior:
             outcome.warnings.append({"code": "details_skipped_title_rejection", "count": skipped_senior})
         for c in candidates:
@@ -534,6 +556,12 @@ async def run_site(
         seen_ids = {c.posting.external_id for c in eligible}
         if outcome.status != RunStatus.quarantined:
             await _ingest_all(sf, site, eligible, summary, ingest_errors, run_id, now, fresher_cfg, progress)
+            async with sf() as s:
+                found = [(c.posting.external_id, c.reject_key, c.decision.reason) for c in candidates if c.reject_key]
+                await rejects.remember(s, site.id, found, now)
+                gone = set(remembered) - set(by_id) if outcome.complete else set()
+                await rejects.forget(s, site.id, gone | (set(remembered) & seen_ids))
+                await s.commit()
         outcome.warnings.extend(ingest_errors)
     except (PortalBlocked, RobotsDisallowed, AdapterError) as e:
         outcome.status = RunStatus.failed
