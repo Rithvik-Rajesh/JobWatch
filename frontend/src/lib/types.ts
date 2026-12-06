@@ -62,6 +62,7 @@ export interface Activity {
 
 export interface FetchState {
   running: boolean;
+  paused?: boolean;
   started_at: string | null;
   finished_at: string | null;
   total: number;

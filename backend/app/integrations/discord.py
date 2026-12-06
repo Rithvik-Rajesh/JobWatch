@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -204,20 +204,37 @@ async def send(session: AsyncSession, messages: list[dict[str, Any]]) -> bool:
 
 
 async def notify_new_jobs(job_ids: list[int], trigger: str) -> None:
-    """Called when a fetch completes. Does nothing without new jobs or a connected channel."""
+    """Post jobs to the connected channel, each job at most once ever.
+
+    Jobs are claimed (discord_notified_at) before sending, so overlapping or repeated calls cannot post the same job
+    twice; a failed send releases the claim so a later call can retry. Does nothing without a connected channel."""
     if not job_ids:
         return
     async with get_sessionmaker()() as session:
         if await get(session) is None:
             return
-        jobs = await _jobs(session, job_ids)
-        if not jobs:
+        claimed = list(
+            (
+                await session.scalars(
+                    update(Job)
+                    .where(Job.id.in_(job_ids), Job.discord_notified_at.is_(None))
+                    .values(discord_notified_at=datetime.now(UTC))
+                    .returning(Job.id)
+                )
+            ).all()
+        )
+        await session.commit()
+        if not claimed:
             return
         try:
+            jobs = await _jobs(session, claimed)
+            if not jobs:
+                return
             await send(session, build_messages(jobs, trigger, get_settings().public_url))
             log.info("discord_notified", jobs=len(jobs), trigger=trigger)
         except Exception:
             log.exception("discord_notify_failed")
+            await session.execute(update(Job).where(Job.id.in_(claimed)).values(discord_notified_at=None))
         finally:
             await session.commit()
 

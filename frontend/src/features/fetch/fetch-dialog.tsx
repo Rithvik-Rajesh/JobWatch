@@ -1,4 +1,6 @@
+import { Pause, Play } from "lucide-react";
 import { Badge, StatusDot, type Tone } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Dialog } from "@/components/ui/dialog";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -51,9 +53,19 @@ export function FetchDialog({ run }: { run: FetchRun }) {
     <Dialog
       open={run.open}
       onClose={run.hide}
-      title={state.running ? "Fetching jobs" : "Last fetch"}
+      title={state.running ? (state.paused ? "Fetch paused" : "Fetching jobs") : "Last fetch"}
       description={`${plural(state.total, "site")} · ${duration(elapsed)}`}
-      aside={<Badge tone={state.running ? "info" : "success"}>{state.running ? `${Math.round((100 * state.done) / (state.total || 1))}%` : "Finished"}</Badge>}
+      aside={
+        <div className="flex items-center gap-2">
+          {state.running && (
+            <Button variant="outline" size="sm" onClick={state.paused ? run.resume : run.pause}>
+              {state.paused ? <Play /> : <Pause />}
+              {state.paused ? "Resume" : "Pause"}
+            </Button>
+          )}
+          <Badge tone={state.running ? (state.paused ? "warning" : "info") : "success"}>{state.running ? `${Math.round((100 * state.done) / (state.total || 1))}%` : "Finished"}</Badge>
+        </div>
+      }
       toolbar={<Progress label="Sites fetched" total={state.total} segments={[{ value: state.done, className: state.running ? "bg-primary" : "bg-success" }]} className="mx-5 mb-4" />}
     >
       <div className="grid gap-4">
@@ -65,6 +77,12 @@ export function FetchDialog({ run }: { run: FetchRun }) {
           <StatCard label="New jobs stored" value={stored} tone={stored ? "success" : "default"} />
           <StatCard label="Sites failed" value={failed} tone={failed ? "danger" : "default"} />
         </div>
+
+        {state.paused && (
+          <p className="text-sm text-muted-foreground">
+            Paused. {state.current.length ? "The sites being scraped now will finish; " : ""}no new sites start until you resume.
+          </p>
+        )}
 
         {state.current.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">

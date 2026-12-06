@@ -70,6 +70,8 @@ export function useFetchRun(onProgress: (busy: boolean) => void) {
         setOpen(true);
         await poll();
       }),
+    pause: () => attempt(async () => { setState(await api<FetchState>("/fetch-all/pause", { method: "POST" })); }),
+    resume: () => attempt(async () => { setState(await api<FetchState>("/fetch-all/resume", { method: "POST" })); poll(); }),
     runRules: () => attempt(async () => { await save(); setState(await api<FetchState>("/fetch-all/preliminary", { method: "POST" })); notify.current(false); }),
     runModel: () => attempt(async () => { await save(); await api("/fetch-all/classify", { method: "POST" }); await poll(); }),
   };

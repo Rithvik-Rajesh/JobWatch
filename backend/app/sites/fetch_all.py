@@ -32,6 +32,7 @@ PARALLEL_SITES = 6
 def _fresh_state() -> dict[str, Any]:
     return {
         "running": False,
+        "paused": False,
         "started_at": None,
         "finished_at": None,
         "trigger": None,  # "manual" or "schedule"
@@ -57,6 +58,11 @@ def _fresh_state() -> dict[str, Any]:
 _state: dict[str, Any] = _fresh_state()
 _task: asyncio.Task | None = None
 _classifier_task: asyncio.Task | None = None
+_notify_queue: asyncio.Queue[int | None] | None = None  # job ids waiting for Discord while the fetch runs
+_resume = asyncio.Event()  # cleared while the fetch is paused
+_resume.set()
+NOTIFY_BATCH = 10  # jobs per Discord message
+NOTIFY_WINDOW = 3.0  # seconds to gather more jobs before posting a batch
 
 
 def _record_progress(site: str, event: dict[str, Any]) -> None:
@@ -75,6 +81,8 @@ def _record_progress(site: str, event: dict[str, Any]) -> None:
         # Jobs whose India location could not be confirmed stay in the location-review queue, not the review window.
         listed = {job["job_id"] for job in _state["jobs"]}  # several postings can resolve to one job
         if event.get("job_id") and event["job_id"] not in listed and event.get("scope", "in_scope") == "in_scope":
+            if _notify_queue is not None:
+                _notify_queue.put_nowait(event["job_id"])
             _state["jobs"].append(
                 {
                     "job_id": event["job_id"],
@@ -157,12 +165,13 @@ async def _run(sites: list[dict[str, Any]], trigger: str = "manual") -> None:
             return queues.setdefault(domain, asyncio.Lock())
         return nullcontext()
 
-    async with PoliteClient() as client:
+    async with PoliteClient(gate=_resume) as client:
 
         async def one(site: dict[str, Any]) -> None:
             # The queue comes first, so sites waiting their turn do not occupy parallel slots.
             async with queue(site.get("domain")), sem:
                 label = site["label"]
+                await _resume.wait()  # paused: sites already running finish, the rest wait here
                 _state["pending"].remove(label)
                 _state["current"].append(label)
                 try:
@@ -191,12 +200,46 @@ async def _run(sites: list[dict[str, Any]], trigger: str = "manual") -> None:
         await asyncio.gather(*(one(s) for s in sites))
 
 
+async def _notifier(queue: asyncio.Queue[int | None], trigger: str) -> None:
+    """Post new jobs to Discord as the fetch finds them, in batches of up to NOTIFY_BATCH."""
+    from app.integrations.discord import notify_new_jobs
+
+    done = False
+    while not done:
+        first = await queue.get()
+        if first is None:
+            return
+        batch = [first]
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + NOTIFY_WINDOW
+        while len(batch) < NOTIFY_BATCH:
+            try:
+                item = await asyncio.wait_for(queue.get(), max(deadline - loop.time(), 0.01))
+            except TimeoutError:
+                break
+            if item is None:
+                done = True
+                break
+            batch.append(item)
+        try:
+            await notify_new_jobs(batch, trigger)
+        except Exception:
+            log.exception("fetch_notify_failed")
+
+
 async def _runner(sites: list[dict[str, Any]], trigger: str = "manual") -> None:
+    global _notify_queue
+    _notify_queue = queue = asyncio.Queue()
+    notifier = asyncio.create_task(_notifier(queue, trigger))
     try:
         await _run(sites, trigger)
     finally:
-        _state.update(running=False, current=[], pending=[], finished_at=datetime.now(UTC).isoformat())
-    await _notify(trigger)
+        _state.update(running=False, paused=False, current=[], pending=[], finished_at=datetime.now(UTC).isoformat())
+        _resume.set()
+        _notify_queue = None
+        queue.put_nowait(None)
+        await notifier
+    await _notify(trigger)  # sweep: anything a failed batch left behind; already-notified jobs are skipped
 
 
 async def _notify(trigger: str) -> None:
@@ -275,6 +318,25 @@ async def begin_fetch(company_ids: list[int] | None = None, trigger: str = "manu
 @router.post("/fetch-all", status_code=202)
 async def start_fetch(user: CurrentUser, body: FetchRequest | None = None) -> dict[str, Any]:
     return await begin_fetch(body.company_ids if body else None)
+
+
+@router.post("/fetch-all/pause")
+async def pause_fetch(user: CurrentUser) -> dict[str, Any]:
+    """Stop starting new sites; the ones already being scraped finish."""
+    if not _state["running"]:
+        raise Conflict("No fetch is running")
+    _state["paused"] = True
+    _resume.clear()
+    return _state
+
+
+@router.post("/fetch-all/resume")
+async def resume_fetch(user: CurrentUser) -> dict[str, Any]:
+    if not _state["running"]:
+        raise Conflict("No fetch is running")
+    _state["paused"] = False
+    _resume.set()
+    return _state
 
 
 @router.get("/fetch-all")
