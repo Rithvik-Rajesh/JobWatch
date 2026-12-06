@@ -163,3 +163,91 @@ async def test_redirect_follows_the_address_in_use(client, discord_app, monkeypa
     calls, _ = discord_app
     token_call = next(c for c in calls if c.url.path.endswith("/oauth2/token"))
     assert parse_qs(token_call.content.decode())["redirect_uri"] == [expected]  # must match the authorize step
+
+
+async def test_each_job_is_notified_once_and_failures_can_retry(client, session, connection, discord_app, monkeypatch):
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from tests.factories import make_job
+
+    calls, replies = discord_app
+    await _connect(client)
+    maker = async_sessionmaker(bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    monkeypatch.setattr(discord, "get_sessionmaker", lambda: maker)
+    job = await make_job(session)
+    posts = lambda: [c for c in calls if str(c.url) == WEBHOOK_URL and c.method == "POST"]  # noqa: E731
+
+    replies["webhook"] = httpx.Response(500)  # Discord is down: the job is released, not lost
+    await discord.notify_new_jobs([job.id], "manual")
+    await session.refresh(job)
+    assert job.discord_notified_at is None
+
+    del replies["webhook"]
+    await discord.notify_new_jobs([job.id], "manual")
+    await discord.notify_new_jobs([job.id], "manual")  # already sent: skipped
+    assert len(posts()) == 2  # one failed attempt + one delivery
+    await session.refresh(job)
+    assert job.discord_notified_at is not None
+
+
+async def test_new_jobs_are_posted_while_the_fetch_runs(monkeypatch):
+    import asyncio
+
+    from app.sites import fetch_all
+
+    batches = []
+
+    async def fake_notify(job_ids, trigger):
+        batches.append(list(job_ids))
+
+    monkeypatch.setattr(discord, "notify_new_jobs", fake_notify)
+    monkeypatch.setattr(fetch_all, "NOTIFY_WINDOW", 0.05)
+    fetch_all._state = fetch_all._fresh_state()
+    queue: asyncio.Queue = asyncio.Queue()
+    fetch_all._notify_queue = queue
+    task = asyncio.create_task(fetch_all._notifier(queue, "manual"))
+    fetch_all._record_progress("Acme", {"stage": "stored", "job_id": 1, "title": "A", "scope": "in_scope"})
+    fetch_all._record_progress("Acme", {"stage": "stored", "job_id": 1, "title": "A", "scope": "in_scope"})
+    await asyncio.sleep(0.3)
+    assert batches == [[1]]  # posted before the fetch ended, and the repeat was not queued again
+    queue.put_nowait(None)
+    await task
+    fetch_all._notify_queue = None
+
+
+async def test_pausing_holds_in_flight_requests_until_resumed():
+    import asyncio
+
+    from app.discovery.http import PoliteClient
+
+    gate = asyncio.Event()
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return httpx.Response(200, text="User-agent: *\nAllow: /", headers={"content-type": "text/plain"})
+
+    async with PoliteClient(transport=httpx.MockTransport(handler), gate=gate, min_interval=0) as client:
+        task = asyncio.create_task(client.get_text("https://example.com/x"))
+        await asyncio.sleep(0.2)
+        assert not calls and not task.done()  # paused: nothing was sent
+        gate.set()
+        await asyncio.wait_for(task, 5)
+        assert calls
+
+
+async def test_pause_and_resume_endpoints_drive_the_gate(client):
+    from app.sites import fetch_all
+
+    fetch_all._state = fetch_all._fresh_state()
+    assert (await client.post("/api/v1/fetch-all/pause")).status_code == 409  # nothing running
+
+    fetch_all._state["running"] = True
+    r = await client.post("/api/v1/fetch-all/pause")
+    assert r.status_code == 200 and r.json()["paused"] is True
+    assert not fetch_all._resume.is_set()
+    assert (await client.get("/api/v1/fetch-all")).json()["paused"] is True
+
+    r = await client.post("/api/v1/fetch-all/resume")
+    assert r.json()["paused"] is False and fetch_all._resume.is_set()
+    fetch_all._state = fetch_all._fresh_state()

@@ -171,7 +171,9 @@ class PoliteClient:
         transport: httpx.AsyncBaseTransport | None = None,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        gate: asyncio.Event | None = None,
     ) -> None:
+        self._gate = gate  # when given, requests wait here while it is cleared (a paused fetch)
         self._client = httpx.AsyncClient(
             timeout=timeout, transport=transport, follow_redirects=False, headers={"User-Agent": USER_AGENT}
         )
@@ -366,6 +368,8 @@ class PoliteClient:
         json: Any = None,
         accept: str,
     ) -> httpx.Response:
+        if self._gate is not None:
+            await self._gate.wait()
         hdrs = self._headers(headers, accept)
         redirects = 0
         last_error = "unknown error"

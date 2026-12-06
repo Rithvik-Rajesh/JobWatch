@@ -81,6 +81,9 @@ class Job(IdMixin, TimestampMixin, Base):
     classified_by: Mapped[str | None] = mapped_column(Text)
     classified_at: Mapped[datetime | None]
 
+    # Set when the job was posted to Discord; the claim that keeps a job from being notified twice.
+    discord_notified_at: Mapped[datetime | None]
+
     # Posting date as published by the source. Absolute dates are preserved and never overwritten
     # by an estimate; `first_seen_at` is independent (when JobWatch discovered it).
     posted_at: Mapped[datetime | None]
